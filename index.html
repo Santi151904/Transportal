@@ -879,7 +879,7 @@
       const errEl = document.getElementById('loginError');
 
       const found = (state.usuarios || []).find(
-        u => u.usuario.toLowerCase() === usr && String(u.password) === pwd
+        u => String(u.usuario || '').trim().toLowerCase() === usr && String(u.password || '').trim() === pwd
       );
 
       if (!found) {
@@ -889,6 +889,7 @@
       }
 
       errEl.classList.add('hidden');
+      localStorage.removeItem(SESSION_KEY);
       currentUser = found;
       localStorage.setItem(SESSION_KEY, found.id);
       aplicarSesionUI();
@@ -2123,8 +2124,17 @@
                   state = JSON.parse(data.payload);
                   localStorage.setItem(STORAGE_KEY, data.payload);
                   if (currentUser) {
-                    const updatedUser = (state.usuarios || []).find(u => u.id === currentUser.id);
-                    if (updatedUser) currentUser = updatedUser;
+                    const updatedUser = (state.usuarios || []).find(
+                      u => u.id === currentUser.id || String(u.usuario || '').toLowerCase() === String(currentUser.usuario || '').toLowerCase()
+                    );
+                    if (updatedUser) {
+                      currentUser = updatedUser;
+                      localStorage.setItem(SESSION_KEY, updatedUser.id);
+                      const infoEl = document.getElementById('headerUsuarioInfo');
+                      if (infoEl) infoEl.textContent = `${currentUser.nombre} • ${currentUser.rol}`;
+                      const navCat = document.getElementById('nav-catalogos');
+                      if (navCat) navCat.classList.toggle('hidden', currentUser.rol !== 'ADMIN');
+                    }
                     renderInicio();
                     if (!document.getElementById('view-catalogos').classList.contains('hidden')) {
                       renderCatalogos();
