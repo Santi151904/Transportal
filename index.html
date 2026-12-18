@@ -523,6 +523,20 @@
         <span class="text-[10px] mt-0.5">Registrar</span>
       </button>
       <button onclick="irAVista('liquidado')" id="nav-liquidado" class="hidden flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
+        <i class="fa-solid fa-circle-check text-base"></i>
+        <span class="text-[10px] mt-0.5">Liquidado</span>
+      </button>
+      <button onclick="irAVista('catalogos')" id="nav-catalogos" class="hidden flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
+        <i class="fa-solid fa-folder-open text-base"></i>
+        <span class="text-[10px] mt-0.5">Catálogos</span>
+      </button>
+      <button onclick="irAVista('exportar')" id="nav-exportar" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
+        <i class="fa-solid fa-file-excel text-base"></i>
+        <span class="text-[10px] mt-0.5">Exportar</span>
+      </button>
+    </nav>
+  </div>
+
   <!-- MODAL DE CONFIRMACIÓN (SIN ALERT/CONFIRM) -->
   <div id="modal-confirm" class="hidden fixed inset-0 bg-slate-900/60 z-[55] flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4">
@@ -2542,6 +2556,9 @@
                     renderInicio();
                     if (!document.getElementById('view-catalogos').classList.contains('hidden')) {
                       renderCatalogos();
+                    }
+                    if (!document.getElementById('view-liquidado').classList.contains('hidden')) {
+                      renderLiquidadosConductor();
                     }
                     poblarSelectsBase();
                   }
