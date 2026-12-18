@@ -129,12 +129,12 @@
     <main class="flex-1 p-4 pb-24 space-y-4">
 
       <!-- ========================================================= -->
-      <!-- VISTA 1: INICIO (SOLO LISTA DE VIAJES + CTA)              -->
+      <!-- VISTA 1: INICIO (ADMIN: POR CONDUCTOR | CONDUCTOR: LISTA) -->
       <!-- ========================================================= -->
       <section id="view-inicio" class="space-y-4">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Viajes del periodo</h2>
+            <h2 id="inicio-titulo" class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Viajes del periodo</h2>
             <p class="text-[11px] text-slate-500">
               <span id="statViajesCount">0</span> viajes • Total gastos: <strong id="statTotalGastos" class="text-amber-600">$ 0</strong>
             </p>
@@ -145,436 +145,370 @@
           </button>
         </div>
 
+        <div id="adminConductorHeader" class="hidden bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <button onclick="volverAConductoresAdmin()" class="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 px-2.5 py-1.5 rounded-xl">
+              <i class="fa-solid fa-arrow-left"></i> Conductores
+            </button>
+            <div class="text-right min-w-0">
+              <p id="adminCondNombre" class="text-xs font-extrabold text-slate-900 truncate"></p>
+              <p id="adminCondPlaca" class="text-[10px] font-bold text-slate-500 uppercase"></p>
+            </div>
+          </div>
+        </div>
+
         <div id="listaViajes" class="space-y-3"></div>
+
+        <div id="adminLiquidarBar" class="hidden pt-2">
+          <button onclick="abrirModalLiquidarPeriodo()" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-check-double"></i> Liquidar periodo
+          </button>
+        </div>
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 2: NUEVO / EDITAR VIAJE                             -->
+      <!-- VISTA 2: REGISTRAR / EDITAR VIAJE                         -->
       <!-- ========================================================= -->
       <section id="view-form" class="hidden space-y-4">
-        <div class="flex items-center justify-between">
-          <button onclick="irAVista('inicio')" class="flex items-center gap-1 text-slate-600 font-semibold text-sm hover:text-slate-900">
-            <i class="fa-solid fa-chevron-left text-xs"></i>
-            Volver
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="form-title" class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Registrar Viaje</h2>
+          <button type="button" onclick="irAVista('inicio')" class="text-xs font-bold text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-xl">
+            <i class="fa-solid fa-arrow-left mr-1"></i> Volver
           </button>
-          <h2 id="form-title" class="text-sm font-extrabold text-slate-900">Registrar Viaje</h2>
-          <div class="w-12"></div>
         </div>
 
         <form id="form-viaje" onsubmit="event.preventDefault(); guardarViaje();" class="space-y-4">
           <input type="hidden" id="f-id" />
 
-          <!-- BLOQUE 1: DATOS GENERALES -->
-          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3.5">
-            <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
-              <span class="w-5 h-5 rounded-md bg-slate-900 text-amber-400 flex items-center justify-center text-[10px] font-bold">1</span>
-              <h3 class="text-sm font-bold text-slate-800">Datos Generales</h3>
-            </div>
+          <!-- Datos básicos -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3 overflow-hidden">
+            <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">1. Datos del viaje</p>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div class="min-w-0">
-                <label class="block text-xs font-semibold text-slate-600 mb-1">N° de viaje *</label>
-                <input type="text" id="f-numero" required placeholder="Ej: 1" class="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-blue-800 focus:outline-none" />
-              </div>
-              <div class="min-w-0">
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de viaje *</label>
-                <input type="date" id="f-fecha" required class="w-full min-w-0 max-w-full box-border appearance-none rounded-xl border border-slate-300 px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <label class="text-xs font-semibold text-slate-600">Conductor *</label>
-                </div>
-                <select id="f-conductor" onchange="onConductorChange()" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none"></select>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Placa (Snapshot histórico) *</label>
-                <input type="text" id="f-placa" required placeholder="SON534" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold uppercase bg-slate-50 focus:ring-2 focus:ring-blue-800 focus:outline-none" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div class="relative">
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Origen *</label>
-                <input type="text" id="f-origen" oninput="buscarCiudadEnForm('origen')" onfocus="buscarCiudadEnForm('origen')" required placeholder="Buscar ciudad..." autocomplete="off" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
-                <div id="origen-results" class="hidden absolute left-0 right-0 z-20 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto divide-y divide-slate-100"></div>
-              </div>
-              <div class="relative">
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Destino *</label>
-                <input type="text" id="f-destino" oninput="buscarCiudadEnForm('destino')" onfocus="buscarCiudadEnForm('destino')" required placeholder="Buscar ciudad..." autocomplete="off" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
-                <div id="destino-results" class="hidden absolute left-0 right-0 z-20 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto divide-y divide-slate-100"></div>
-              </div>
-            </div>
-            <datalist id="ciudades-colombia"></datalist>
-
-            <!-- Empresa -->
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Empresa (Nombre o NIT) *</label>
-              <div class="relative">
-                <input type="text" id="f-empresa-search" oninput="buscarEmpresaEnForm()" placeholder="Escribe nombre o NIT..." autocomplete="off" class="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
-                <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-2.5 text-xs"></i>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">N° de viaje *</label>
+              <input type="text" id="f-numero" required placeholder="Ej: 1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha de viaje *</label>
+              <input type="date" id="f-fecha" required class="w-full min-w-0 max-w-full box-border appearance-none rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
+            </div>
+
+            <div class="grid grid-cols-12 gap-2">
+              <div class="col-span-8">
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Conductor *</label>
+                <select id="f-conductor" onchange="onConductorChange()" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs bg-white font-semibold"></select>
               </div>
+              <div class="col-span-4">
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Placa *</label>
+                <input type="text" id="f-placa" required placeholder="SON534" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs uppercase font-bold" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div class="relative">
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Origen *</label>
+                <input type="text" id="f-origen" required autocomplete="off" oninput="buscarCiudadEnForm('origen')" onfocus="buscarCiudadEnForm('origen')" onblur="setTimeout(()=>document.getElementById('origen-results').classList.add('hidden'),180)" placeholder="Ej: Guataquí" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+                <div id="origen-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg z-20 max-h-40 overflow-y-auto"></div>
+              </div>
+              <div class="relative">
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Destino *</label>
+                <input type="text" id="f-destino" required autocomplete="off" oninput="buscarCiudadEnForm('destino')" onfocus="buscarCiudadEnForm('destino')" onblur="setTimeout(()=>document.getElementById('destino-results').classList.add('hidden'),180)" placeholder="Ej: Calarcá" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+                <div id="destino-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg z-20 max-h-40 overflow-y-auto"></div>
+              </div>
+            </div>
+
+            <div class="relative">
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Empresa *</label>
               <input type="hidden" id="f-empresa-nit" />
               <input type="hidden" id="f-empresa-nombre" />
-              <div id="empresa-results" class="hidden mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto divide-y divide-slate-100"></div>
-              <div id="empresa-not-found" class="hidden mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-2">
-                <span><i class="fa-solid fa-triangle-exclamation mr-1"></i>La empresa aún no está registrada</span>
-                <button type="button" onclick="abrirModalNuevaEmpresa()" class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white font-bold px-2.5 py-1 rounded-lg text-[11px]">
-                  + Registrar
-                </button>
+              <input type="text" id="f-empresa-search" autocomplete="off" oninput="buscarEmpresaEnForm()" placeholder="Buscar por nombre o NIT..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              <div id="empresa-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg z-20 max-h-40 overflow-y-auto"></div>
+              <div id="empresa-not-found" class="hidden mt-1.5 flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px]">
+                <span class="text-amber-800 font-medium">¿No existe la empresa?</span>
+                <button type="button" onclick="abrirModalNuevaEmpresa()" class="font-bold text-blue-900 underline">+ Crear</button>
               </div>
-              <div id="empresa-selected-badge" class="hidden mt-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold flex items-center justify-between">
-                <span id="empresa-selected-text"></span>
-                <button type="button" onclick="limpiarEmpresaSeleccionada()" class="text-blue-600 hover:text-red-600"><i class="fa-solid fa-xmark"></i></button>
+              <div id="empresa-selected-badge" class="hidden mt-1.5 flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 text-[11px]">
+                <span id="empresa-selected-text" class="font-bold text-emerald-800 truncate"></span>
+                <button type="button" onclick="limpiarEmpresaSeleccionada()" class="text-red-500 font-bold ml-2"><i class="fa-solid fa-xmark"></i></button>
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Valor viaje (opcional)</label>
-                <input type="text" inputmode="numeric" id="f-valor-viaje" oninput="formatearInputMoneda(this)" placeholder="$0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Valor viaje (opc.)</label>
+                <input type="text" id="f-valor-viaje" inputmode="numeric" oninput="formatearInputMoneda(this)" placeholder="$0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Toneladas (opcional)</label>
-                <input type="text" id="f-toneladas" placeholder="Ej: 10 Ton" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Toneladas (opc.)</label>
+                <input type="text" id="f-toneladas" placeholder="Ej: 34" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
               </div>
             </div>
           </div>
 
-          <!-- BLOQUE 2: MANIFIESTOS / REMISIONES -->
-          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-              <div class="flex items-center gap-2">
-                <span class="w-5 h-5 rounded-md bg-slate-900 text-amber-400 flex items-center justify-center text-[10px] font-bold">2</span>
-                <h3 class="text-sm font-bold text-slate-800">Manifiestos / Remisiones</h3>
-              </div>
-              <button type="button" onclick="agregarFilaRemision()" class="text-xs font-bold text-blue-800 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg">
-                + Agregar
-              </button>
+          <!-- Remisiones -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">2. Remisiones</p>
+              <button type="button" onclick="agregarFilaRemision('')" class="text-[11px] font-bold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg">+ Agregar</button>
             </div>
             <div id="remisiones-container" class="space-y-2"></div>
           </div>
 
-          <!-- BLOQUE 3: ANTICIPOS -->
-          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-              <div class="flex items-center gap-2">
-                <span class="w-5 h-5 rounded-md bg-slate-900 text-amber-400 flex items-center justify-center text-[10px] font-bold">3</span>
-                <h3 class="text-sm font-bold text-slate-800">Anticipos</h3>
-              </div>
-              <button type="button" onclick="agregarFilaAnticipo()" class="text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg">
-                + Agregar
-              </button>
+          <!-- Anticipos -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5 overflow-hidden">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">3. Anticipos</p>
+              <button type="button" onclick="agregarFilaAnticipo(document.getElementById('f-fecha').value || '', '')" class="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">+ Agregar</button>
             </div>
             <div id="anticipos-container" class="space-y-2"></div>
           </div>
 
-          <!-- BLOQUE 4: OTROS GASTOS DEL VIAJE (Combustible, Peajes y Gastos unificados) -->
-          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-              <div class="flex items-center gap-2">
-                <span class="w-5 h-5 rounded-md bg-slate-900 text-amber-400 flex items-center justify-center text-[10px] font-bold">4</span>
-                <h3 class="text-sm font-bold text-slate-800">Otros gastos del viaje</h3>
-              </div>
-              <span id="form-total-gastos-badge" class="text-xs font-extrabold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg">$ 0</span>
+          <!-- Combustible -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">4. Combustible</p>
+              <button type="button" onclick="agregarFilaCombustible('', '', '')" class="text-[11px] font-bold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg">+ Agregar</button>
+            </div>
+            <div id="combustible-container" class="space-y-2"></div>
+          </div>
+
+          <!-- Otros gastos y peajes -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-extrabold text-slate-800 uppercase tracking-wide">5. Otros gastos y peajes</p>
+              <span id="form-total-gastos-badge" class="text-[11px] font-extrabold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg">$ 0</span>
             </div>
 
-            <!-- Combustible -->
-            <div class="space-y-2 pb-3 border-b border-slate-100">
-              <div class="flex items-center justify-between">
-                <p class="text-xs font-bold text-slate-700"><i class="fa-solid fa-gas-pump text-amber-600 mr-1"></i>Combustible</p>
-                <button type="button" onclick="agregarFilaCombustible()" class="text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-lg">+ Agregar</button>
-              </div>
-              <div id="combustible-container" class="space-y-2"></div>
+            <div class="inline-flex bg-slate-100 p-1 rounded-lg text-[11px] font-bold">
+              <button type="button" id="btn-tipo-con" onclick="setTipoFactura(true)" class="px-2.5 py-1 rounded-md bg-white text-blue-900 shadow-sm">Con factura</button>
+              <button type="button" id="btn-tipo-sin" onclick="setTipoFactura(false)" class="px-2.5 py-1 rounded-md text-slate-600">Sin factura</button>
             </div>
 
-            <!-- Lista de gastos agregados -->
-            <div id="gastos-agregados-list" class="space-y-2"></div>
-
-            <!-- Sub-formulario para agregar gasto -->
-            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-3">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-700">Agregar gasto (Con / Sin factura)</span>
-                <div class="flex bg-slate-200 p-0.5 rounded-lg text-[11px] font-bold">
-                  <button type="button" id="btn-tipo-con" onclick="setTipoFactura(true)" class="px-2.5 py-1 rounded-md bg-white text-blue-900 shadow-sm">Con factura</button>
-                  <button type="button" id="btn-tipo-sin" onclick="setTipoFactura(false)" class="px-2.5 py-1 rounded-md text-slate-600">Sin factura</button>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">N° Factura *</label>
-                  <input type="text" id="g-factura" placeholder="FE-1029" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Concepto *</label>
-                  <select id="g-concepto" onchange="onConceptoGastoChange()" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none">
-                    <option value="Peaje">Peaje</option>
-                    <option value="Parqueadero">Parqueadero</option>
-                    <option value="Alimentación">Alimentación</option>
-                    <option value="Cargue / Descargue">Cargue / Descargue</option>
-                    <option value="Mantenimiento / Reparación">Mantenimiento / Reparación</option>
-                    <option value="Hotel / Alojamiento">Hotel / Alojamiento</option>
-                    <option value="Otro">Otro</option>
-                  </select>
-                </div>
-              </div>
-
+            <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Descripción (visible en comprobante) *</label>
-                <input type="text" id="g-descripcion" placeholder="Ej: Parqueadero nocturno Calarcá" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">N° Factura</label>
+                <input type="text" id="g-factura" placeholder="Ej: FE-102" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs" />
               </div>
-
               <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Tercero (NIT / Nombre) *</label>
-                <input type="text" id="g-tercero" list="terceros-list" placeholder="Buscar tercero..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none" />
-                <datalist id="terceros-list"></datalist>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Concepto</label>
+                <select id="g-concepto" onchange="onConceptoGastoChange()" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs bg-white font-semibold">
+                  <option value="Peaje">Peaje</option>
+                  <option value="Parqueadero">Parqueadero</option>
+                  <option value="Alimentación">Alimentación</option>
+                  <option value="Cargue / Descargue">Cargue / Descargue</option>
+                  <option value="Hospedaje">Hospedaje</option>
+                  <option value="Mantenimiento">Mantenimiento</option>
+                  <option value="Otros">Otros</option>
+                </select>
               </div>
+            </div>
 
-              <div class="grid grid-cols-3 gap-2">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Subtotal *</label>
-                  <input type="text" inputmode="numeric" id="g-subtotal" oninput="formatearInputMoneda(this); recalcularTotalGasto();" placeholder="$0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">IVA</label>
-                  <input type="text" inputmode="numeric" id="g-iva" value="$0" oninput="formatearInputMoneda(this); recalcularTotalGasto();" placeholder="$0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Total *</label>
-                  <input type="text" inputmode="numeric" id="g-total" oninput="formatearInputMoneda(this)" placeholder="$0" class="w-full rounded-lg border border-blue-400 px-2 py-1.5 text-xs font-bold bg-blue-50 text-blue-900" />
-                </div>
-              </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">Descripción</label>
+              <input type="text" id="g-descripcion" placeholder="Ej: Peaje Gualanday" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs" />
+            </div>
 
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-1">Tercero (NIT - Nombre)</label>
+              <input type="text" id="g-tercero" list="terceros-list" placeholder="Buscar tercero..." class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
               <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Foto soporte / evidencia (opcional)</label>
-                <div class="flex items-center gap-2">
-                  <input type="file" id="g-foto" accept="image/*" capture="environment" onchange="previewFotoGasto(event)" class="text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 w-full" />
-                  <img id="g-foto-preview" class="hidden w-10 h-10 object-cover rounded-lg border border-slate-300" alt="Vista previa" />
-                </div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Subtotal</label>
+                <input type="text" id="g-subtotal" inputmode="numeric" oninput="formatearInputMoneda(this); recalcularTotalGasto();" placeholder="$0" class="w-full rounded-xl border border-slate-300 px-2 py-2 text-xs font-semibold" />
               </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">IVA</label>
+                <input type="text" id="g-iva" inputmode="numeric" value="$0" oninput="formatearInputMoneda(this); recalcularTotalGasto();" placeholder="$0" class="w-full rounded-xl border border-slate-300 px-2 py-2 text-xs font-semibold" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">Total</label>
+                <input type="text" id="g-total" inputmode="numeric" oninput="formatearInputMoneda(this);" placeholder="$0" class="w-full rounded-xl border border-slate-300 px-2 py-2 text-xs font-extrabold text-blue-900" />
+              </div>
+            </div>
 
-              <button type="button" onclick="agregarGastoALista()" class="w-full py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-plus"></i> Agregar este gasto
-              </button>
+            <div class="flex items-center justify-between gap-2">
+              <label class="cursor-pointer text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                <i class="fa-solid fa-camera"></i> Foto recibo
+                <input type="file" id="g-foto" accept="image/*" capture="environment" onchange="previewFotoGasto(event)" class="hidden" />
+              </label>
+              <img id="g-foto-preview" class="hidden w-10 h-10 object-cover rounded-lg border border-slate-300" alt="Vista previa" />
+              <button type="button" onclick="agregarGastoALista()" class="ml-auto px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold">+ Agregar gasto</button>
+            </div>
+
+            <div id="gastos-agregados-list" class="space-y-2 pt-2 border-t border-slate-100"></div>
+          </div>
+
+          <!-- Resumen en vivo -->
+          <div class="bg-slate-900 text-white rounded-2xl p-4 grid grid-cols-3 gap-2 text-center shadow-md">
+            <div>
+              <p class="text-[10px] text-slate-400 font-semibold uppercase">Anticipos</p>
+              <p id="res-anticipos" class="text-xs font-extrabold text-white mt-0.5">$ 0</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-400 font-semibold uppercase">Gastos</p>
+              <p id="res-gastos" class="text-xs font-extrabold text-amber-400 mt-0.5">$ 0</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-slate-400 font-semibold uppercase">Saldo</p>
+              <p id="res-saldo" class="text-xs font-extrabold text-emerald-400 mt-0.5">$ 0</p>
             </div>
           </div>
 
-          <!-- RESUMEN FINANCIERO -->
-          <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-md space-y-1.5 text-sm">
-            <div class="flex justify-between text-slate-300 text-xs">
-              <span>Total Anticipos:</span>
-              <span id="res-anticipos" class="font-semibold">$ 0</span>
-            </div>
-            <div class="flex justify-between text-slate-300 text-xs">
-              <span>Combustible + Peajes + Otros Gastos:</span>
-              <span id="res-gastos" class="font-semibold">$ 0</span>
-            </div>
-            <div class="flex justify-between font-extrabold text-base pt-2 border-t border-slate-700">
-              <span>Saldo Neto:</span>
-              <span id="res-saldo" class="text-emerald-400">$ 0</span>
-            </div>
-          </div>
-
-          <button type="submit" class="w-full py-3.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-2xl shadow-md text-sm flex items-center justify-center gap-2">
-            <i class="fa-solid fa-floppy-disk"></i> Guardar viaje
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow-lg transition">
+            <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar viaje
           </button>
         </form>
+
+        <datalist id="ciudades-colombia"></datalist>
+        <datalist id="terceros-list"></datalist>
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 3: VER VIAJE (FICHA / COMPROBANTE EXPORTABLE A PNG)  -->
+      <!-- VISTA 3: VER VIAJE (COMPROBANTE PNG)                      -->
       <!-- ========================================================= -->
-      <section id="view-ver" class="hidden space-y-4">
+      <section id="view-ver" class="hidden space-y-3">
         <div class="flex items-center justify-between gap-2">
-          <button onclick="irAVista('inicio')" class="text-slate-600 hover:text-slate-900 font-semibold text-xs flex items-center gap-1.5 py-1.5 px-3 rounded-xl bg-white border border-slate-200">
-            <i class="fa-solid fa-arrow-left"></i> Volver
+          <button type="button" onclick="irAVista('inicio')" class="text-xs font-bold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-xl">
+            <i class="fa-solid fa-arrow-left mr-1"></i> Volver
           </button>
           <div class="flex items-center gap-2">
-            <button id="btnVerEditar" onclick="editarViajeActual()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold px-3 py-2 rounded-xl shadow-sm flex items-center gap-1">
-              <i class="fa-solid fa-pen"></i> Editar
+            <button type="button" id="btnVerEditar" onclick="editarViajeActual()" class="text-xs font-bold text-amber-900 bg-amber-100 px-3 py-1.5 rounded-xl">
+              <i class="fa-solid fa-pen mr-1"></i> Editar
             </button>
-            <button onclick="descargarFichaPNG()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm flex items-center gap-1.5">
-              <i class="fa-solid fa-download"></i> PNG
+            <button type="button" onclick="descargarFichaPNG()" class="text-xs font-bold text-white bg-slate-900 px-3 py-1.5 rounded-xl">
+              <i class="fa-solid fa-image mr-1"></i> PNG
             </button>
           </div>
         </div>
 
-        <div class="overflow-x-auto pb-2">
-          <div id="ficha-capture" class="ficha-papel mx-auto w-full min-w-[340px] max-w-[540px] p-4 rounded-sm shadow-md">
-            <div class="ficha-watermark">
-              <div class="text-4xl font-black italic tracking-widest text-slate-900">'RANSPORTA</div>
-              <svg viewBox="0 0 220 95" class="w-48 h-20 mt-2 stroke-slate-900 fill-none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M25 65 L25 45 L55 45 L65 25 L105 25 L105 65 Z" />
-                <path d="M105 32 L180 32 L180 65 L105 65" />
-                <line x1="15" y1="65" x2="190" y2="65" />
-                <circle cx="55" cy="70" r="10" />
-                <circle cx="150" cy="70" r="10" />
-                <line x1="125" y1="15" x2="125" y2="65" />
-                <line x1="115" y1="20" x2="135" y2="20" />
-              </svg>
+        <div id="ficha-capture" class="ficha-papel rounded-xl p-3 space-y-2.5 text-[11px] overflow-hidden">
+          <div class="ficha-watermark">
+            <span class="text-3xl font-black tracking-widest">TRANSPORTA</span>
+          </div>
+          <div class="relative z-10 flex items-center justify-between border-b-2 border-slate-800 pb-2">
+            <div>
+              <h3 class="text-sm font-black tracking-tight">TRANSPORTA</h3>
+              <p class="text-[9px] font-bold text-slate-600">CONTROL Y LIQUIDACIÓN DE VIAJES</p>
             </div>
-
-            <div class="relative z-10 text-[11px] sm:text-xs">
-              <div class="space-y-2 mb-4">
-                <div class="grid grid-cols-12 gap-2 items-end">
-                  <div class="col-span-7 flex items-end gap-1.5">
-                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">FECHA DE VIAJE:</span>
-                    <div id="v-fecha" class="ficha-line-input flex-1 text-center"></div>
-                  </div>
-                  <div class="col-span-5 flex items-end gap-1.5">
-                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">N° VIAJE</span>
-                    <div id="v-numero" class="ficha-line-input flex-1 text-center"></div>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-12 gap-2 items-end">
-                  <div class="col-span-6 flex items-end gap-1">
-                    <span class="font-bold leading-tight text-[9px] sm:text-[10px]">MANIFIESTO /<br>REMISIÓN:</span>
-                    <div id="v-remisiones" class="ficha-line-input flex-1 truncate"></div>
-                  </div>
-                  <div class="col-span-6 flex items-end gap-1.5">
-                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">EMPRESA:</span>
-                    <div id="v-empresa" class="ficha-line-input flex-1 truncate"></div>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-12 gap-2 items-end">
-                  <div class="col-span-5 flex items-end gap-1.5">
-                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">PLACA:</span>
-                    <div id="v-placa" class="ficha-line-input flex-1 text-center uppercase"></div>
-                  </div>
-                  <div class="col-span-7 flex items-end gap-1.5">
-                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">CONDUCTOR:</span>
-                    <div id="v-conductor" class="ficha-line-input flex-1 truncate"></div>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-12 gap-2 items-end">
-                  <div class="col-span-6 flex items-end gap-1.5">
-                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">ORIGEN:</span>
-                    <div id="v-origen" class="ficha-line-input flex-1 truncate"></div>
-                  </div>
-                  <div class="col-span-6 flex items-end gap-1.5">
-                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">DESTINO:</span>
-                    <div id="v-destino" class="ficha-line-input flex-1 truncate"></div>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-12 gap-2 items-end">
-                  <div class="col-span-6 flex items-end gap-1.5">
-                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">VALOR VIAJE:</span>
-                    <div id="v-valor-viaje" class="ficha-line-input flex-1 text-right"></div>
-                  </div>
-                  <div class="col-span-6 flex items-end gap-1.5">
-                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">TONELADAS:</span>
-                    <div id="v-toneladas" class="ficha-line-input flex-1 text-center"></div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-2 gap-3 mb-4">
-                <table class="ficha-table w-full border-collapse">
-                  <thead>
-                    <tr>
-                      <th colspan="2" class="bg-slate-200 py-1 text-center font-extrabold tracking-wide text-[11px]">ANTICIPOS</th>
-                    </tr>
-                  </thead>
-                  <tbody id="v-anticipos-body"></tbody>
-                </table>
-
-                <table class="ficha-table w-full border-collapse">
-                  <thead>
-                    <tr>
-                      <th colspan="2" class="bg-slate-200 py-1 text-center font-extrabold tracking-wide text-[11px]">COMBUSTIBLE</th>
-                    </tr>
-                  </thead>
-                  <tbody id="v-combustible-body"></tbody>
-                </table>
-              </div>
-
-              <table class="ficha-table w-full border-collapse">
-                <thead>
-                  <tr class="bg-slate-200">
-                    <th class="py-1.5 px-2 text-center font-extrabold text-[11px] w-[42%]">TOTAL GASTOS</th>
-                    <th class="py-1.5 px-2 text-center font-extrabold text-[11px] w-[28%]">
-                      PEAJES: <span id="v-peajes-cant" class="ml-1 inline-block min-w-[20px] border-b border-slate-700">0</span>
-                    </th>
-                    <th class="py-1.5 px-2 text-left font-extrabold text-[11px] w-[30%]">
-                      $ <span id="v-peajes-total">0</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody id="v-gastos-body"></tbody>
-                <tfoot>
-                  <tr class="bg-slate-100">
-                    <td colspan="2" class="py-2 px-3 text-right font-extrabold text-xs tracking-wide">TOTAL GASTOS</td>
-                    <td class="py-2 px-2 font-extrabold text-xs">$ <span id="v-total-gastos">0</span></td>
-                  </tr>
-                </tfoot>
-              </table>
+            <div class="text-right">
+              <p class="text-[10px] font-bold">VIAJE N° <span id="v-numero" class="text-sm font-black text-red-700"></span></p>
+              <p class="text-[10px] font-bold">FECHA: <span id="v-fecha"></span></p>
             </div>
           </div>
+
+          <div class="relative z-10 grid grid-cols-2 gap-x-3 gap-y-1.5">
+            <div><span class="text-[9px] font-bold text-slate-500">EMPRESA</span><div id="v-empresa" class="ficha-line-input truncate"></div></div>
+            <div><span class="text-[9px] font-bold text-slate-500">PLACA</span><div id="v-placa" class="ficha-line-input uppercase"></div></div>
+            <div><span class="text-[9px] font-bold text-slate-500">CONDUCTOR</span><div id="v-conductor" class="ficha-line-input truncate"></div></div>
+            <div><span class="text-[9px] font-bold text-slate-500">REMISIONES</span><div id="v-remisiones" class="ficha-line-input truncate"></div></div>
+            <div><span class="text-[9px] font-bold text-slate-500">ORIGEN</span><div id="v-origen" class="ficha-line-input truncate"></div></div>
+            <div><span class="text-[9px] font-bold text-slate-500">DESTINO</span><div id="v-destino" class="ficha-line-input truncate"></div></div>
+            <div><span class="text-[9px] font-bold text-slate-500">VALOR VIAJE</span><div id="v-valor-viaje" class="ficha-line-input"></div></div>
+            <div><span class="text-[9px] font-bold text-slate-500">TONELADAS</span><div id="v-toneladas" class="ficha-line-input"></div></div>
+          </div>
+
+          <div class="relative z-10 grid grid-cols-2 gap-2">
+            <table class="ficha-table w-full text-[10px]">
+              <thead><tr class="bg-slate-200"><th colspan="2" class="py-1 font-extrabold">ANTICIPOS</th></tr></thead>
+              <tbody id="v-anticipos-body"></tbody>
+            </table>
+            <table class="ficha-table w-full text-[10px]">
+              <thead><tr class="bg-slate-200"><th colspan="2" class="py-1 font-extrabold">COMBUSTIBLE</th></tr></thead>
+              <tbody id="v-combustible-body"></tbody>
+            </table>
+          </div>
+
+          <div class="relative z-10 flex items-center justify-between bg-slate-200/80 border border-slate-700 px-2.5 py-1.5 font-extrabold text-[11px]">
+            <span>PEAJES (<span id="v-peajes-cant">0</span>)</span>
+            <span>$ <span id="v-peajes-total">0</span></span>
+          </div>
+
+          <table class="relative z-10 ficha-table w-full">
+            <thead>
+              <tr class="bg-slate-200 text-[10px]">
+                <th colspan="2" class="py-1 px-2 text-left">OTROS GASTOS / DESCRIPCIÓN</th>
+                <th class="py-1 px-2 text-left w-24">VALOR</th>
+              </tr>
+            </thead>
+            <tbody id="v-gastos-body"></tbody>
+            <tfoot>
+              <tr class="bg-slate-900 text-white font-extrabold text-xs">
+                <td colspan="2" class="py-1.5 px-2.5 text-right">TOTAL GASTOS:</td>
+                <td class="py-1.5 px-2">$ <span id="v-total-gastos">0</span></td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 4: CATÁLOGOS Y PERMISOS (EXCLUSIVO ADMIN)           -->
+      <!-- VISTA 4: CATÁLOGOS Y PERMISOS (SOLO ADMIN)                -->
       <!-- ========================================================= -->
       <section id="view-catalogos" class="hidden space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-extrabold text-slate-900">Catálogos y Permisos</h2>
-          <span class="text-[11px] font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">Solo ADMIN</span>
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Catálogos y Permisos</h2>
+        <div class="flex gap-1 bg-slate-200/80 p-1 rounded-xl overflow-x-auto no-scrollbar">
+          <button type="button" id="catTab-conductores" onclick="cambiarTabCatalogo('conductores')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition bg-white text-slate-900 shadow-sm">Conductores</button>
+          <button type="button" id="catTab-empresas" onclick="cambiarTabCatalogo('empresas')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Empresas</button>
+          <button type="button" id="catTab-terceros" onclick="cambiarTabCatalogo('terceros')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Terceros</button>
+          <button type="button" id="catTab-usuarios" onclick="cambiarTabCatalogo('usuarios')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Usuarios</button>
         </div>
 
-        <div class="flex gap-1.5 bg-slate-200/80 p-1 rounded-xl overflow-x-auto no-scrollbar">
-          <button onclick="cambiarTabCatalogo('conductores')" id="catTab-conductores" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition bg-white text-slate-900 shadow-sm">Conductores</button>
-          <button onclick="cambiarTabCatalogo('empresas')" id="catTab-empresas" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Empresas</button>
-          <button onclick="cambiarTabCatalogo('terceros')" id="catTab-terceros" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Terceros</button>
-          <button onclick="cambiarTabCatalogo('usuarios')" id="catTab-usuarios" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Usuarios / Permisos</button>
-        </div>
-
-        <div id="catImportBox" class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex items-center justify-between gap-3">
-          <div>
-            <p class="text-xs font-bold text-slate-800">Importar desde Excel / CSV</p>
-            <p class="text-[11px] text-slate-500">Columnas: NIT, Nombre (o Placa)</p>
+        <div id="catImportBox" class="bg-blue-50 border border-blue-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-blue-900">Importar desde Excel (.xls / .xlsx)</p>
+            <p class="text-[10px] text-blue-700">Compatible con reportes contables (ej. Siigo).</p>
           </div>
-          <label class="px-3 py-2 rounded-xl bg-slate-900 text-amber-400 text-xs font-bold cursor-pointer hover:bg-slate-800 whitespace-nowrap">
+          <label class="cursor-pointer shrink-0 bg-blue-900 hover:bg-blue-800 text-white text-[11px] font-bold px-3 py-2 rounded-xl">
             Subir archivo
             <input type="file" accept=".xlsx,.xls,.csv" onchange="importarCatalogoExcel(event)" class="hidden" />
           </label>
         </div>
 
-        <div id="catFormContainer" class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2.5"></div>
+        <div id="catFormContainer" class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5"></div>
         <div id="catListaContainer" class="space-y-2"></div>
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 5: EXPORTAR EXCEL (.XLSX)                           -->
+      <!-- VISTA 5: EXPORTAR EXCEL                                   -->
       <!-- ========================================================= -->
       <section id="view-exportar" class="hidden space-y-4">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Exportar a Excel</h2>
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
           <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg">
-              <i class="fa-solid fa-file-excel"></i>
+            <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-file-excel text-xl"></i>
             </div>
             <div>
-              <h2 class="text-base font-extrabold text-slate-900">Exportar Consolidado (.xlsx)</h2>
-              <p class="text-xs text-slate-500">4 hojas normalizadas para contabilidad</p>
+              <h3 class="text-sm font-extrabold text-slate-900">Consolidado (.xlsx)</h3>
+              <p class="text-[11px] text-slate-500">4 hojas: Resumen, Detalle Gastos, Remisiones y Anticipos.</p>
             </div>
           </div>
 
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Alcance de exportación</label>
-            <select id="exportAlcance" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-slate-50"></select>
+            <select id="exportAlcance" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs bg-slate-50 font-semibold"></select>
           </div>
 
-          <button onclick="exportarExcel()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2">
+          <button type="button" onclick="exportarExcel()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition">
             <i class="fa-solid fa-download"></i> Descargar Excel (.xlsx)
           </button>
         </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 6: LIQUIDADO (SOLO CONDUCTOR)                       -->
+      <!-- ========================================================= -->
+      <section id="view-liquidado" class="hidden space-y-4">
+        <div>
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Viajes liquidados</h2>
+          <p class="text-[11px] text-slate-500">
+            <span id="statLiquidadosCount">0</span> liquidados • Total gastos: <strong id="statLiquidadosGastos" class="text-emerald-700">$ 0</strong>
+          </p>
+        </div>
+        <div id="listaLiquidados" class="space-y-3"></div>
       </section>
     </main>
 
@@ -588,32 +522,56 @@
         <i class="fa-solid fa-circle-plus text-base"></i>
         <span class="text-[10px] mt-0.5">Registrar</span>
       </button>
-      <button onclick="irAVista('catalogos')" id="nav-catalogos" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
-        <i class="fa-solid fa-users-gear text-base"></i>
-        <span class="text-[10px] mt-0.5">Catálogos</span>
-      </button>
-      <button onclick="irAVista('exportar')" id="nav-exportar" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
-        <i class="fa-solid fa-file-excel text-base"></i>
-        <span class="text-[10px] mt-0.5">Exportar</span>
-      </button>
-    </nav>
-  </div>
-
-  <!-- MODAL DE CONFIRMACIÓN -->
-  <div id="modal-confirm" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+      <button onclick="irAVista('liquidado')" id="nav-liquidado" class="hidden flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
+  <!-- MODAL DE CONFIRMACIÓN (SIN ALERT/CONFIRM) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 bg-slate-900/60 z-[55] flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4">
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
-          <i class="fa-solid fa-trash-can"></i>
-        </div>
-        <div>
-          <h3 class="text-base font-bold text-slate-900" id="confirm-title">Eliminar viaje</h3>
-          <p class="text-xs text-slate-600 mt-1" id="confirm-msg">¿Seguro que deseas eliminar este registro?</p>
-        </div>
+      <div class="space-y-1">
+        <h3 id="confirm-title" class="text-base font-extrabold text-slate-900">Confirmar acción</h3>
+        <p id="confirm-msg" class="text-xs text-slate-600 leading-relaxed"></p>
       </div>
       <div class="flex justify-end gap-2">
-        <button onclick="cerrarModalConfirm()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancelar</button>
-        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700">Sí, eliminar</button>
+        <button type="button" onclick="cerrarModalConfirm()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancelar</button>
+        <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL LIQUIDAR PERIODO -->
+  <div id="modal-liquidar" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-calendar-check"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Liquidar periodo</h3>
+          <p class="text-xs text-slate-600 mt-0.5">Conductor: <strong id="liq-conductor-nombre"></strong></p>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="block text-xs font-semibold text-slate-600">1. Asignar al corte:</label>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="liq-mes" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs bg-slate-50 font-semibold focus:ring-2 focus:ring-emerald-600 focus:outline-none"></select>
+          <select id="liq-corte" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs bg-slate-50 font-semibold focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+            <option value="1">Corte 1</option>
+            <option value="2">Corte 2</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label class="block text-xs font-semibold text-slate-600">2. Viajes pendientes a incluir:</label>
+          <button type="button" onclick="toggleTodosViajesLiquidar()" class="text-[11px] font-bold text-emerald-700 hover:underline">Marcar/Desmarcar</button>
+        </div>
+        <div id="liq-viajes-list" class="max-h-52 overflow-y-auto space-y-2 border border-slate-200 rounded-xl p-2 bg-slate-50"></div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="cerrarModalLiquidar()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancelar</button>
+        <button id="liq-confirm-btn" onclick="confirmarLiquidacionPeriodo()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700">Confirmar (0)</button>
       </div>
     </div>
   </div>
@@ -633,6 +591,49 @@
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="cerrarModalEmpresa()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100">Cancelar</button>
         <button onclick="guardarEmpresaDesdeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-900">Guardar y usar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RESUMEN DE CORTE LIQUIDADO -->
+  <div id="modal-corte-resumen" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Resumen del corte</p>
+          <h3 id="mc-titulo" class="text-base font-extrabold text-slate-900">Diciembre • Corte 1</h3>
+        </div>
+        <button onclick="cerrarModalCorte()" class="text-slate-400 hover:text-slate-700 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="space-y-2 bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-xs">
+        <div class="flex justify-between items-center">
+          <span class="text-slate-600 font-medium">Viajes totales</span>
+          <strong id="mc-viajes" class="text-slate-900 text-sm">0</strong>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-600 font-medium">Valor de los viajes</span>
+          <strong id="mc-valor-viajes" class="text-slate-900">$ 0</strong>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-600 font-medium">Valor de los gastos</span>
+          <strong id="mc-gastos" class="text-amber-700">$ 0</strong>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-600 font-medium">Valor de los anticipos</span>
+          <strong id="mc-anticipos" class="text-emerald-700">$ 0</strong>
+        </div>
+        <div class="flex justify-between items-center pt-2 border-t border-slate-200">
+          <span class="text-slate-800 font-extrabold">Diferencia total</span>
+          <strong id="mc-diferencia" class="text-sm font-extrabold text-slate-900">$ 0</strong>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="cerrarModalCorte()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Cerrar</button>
+        <button onclick="verViajesDelCorteSeleccionado()" class="flex-1 py-2.5 rounded-xl text-xs font-extrabold text-white bg-slate-900 hover:bg-slate-800 flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-eye"></i> Ver viajes
+        </button>
       </div>
     </div>
   </div>
@@ -778,6 +779,26 @@
     let currentViewingViajeId = null;
     let confirmCallback = null;
     let tabCatalogoActual = 'conductores';
+    let adminSelectedConductorId = null;
+    let corteSeleccionadoKey = null;
+    let corteEnDetalleKey = null;
+    const MESES_ES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+    function obtenerClaveCorte(fechaStr) {
+      if (!fechaStr) return { key: 'sin-fecha', labelMes: 'Sin fecha', corteNum: 1, corteLabel: 'Corte 1' };
+      const parts = String(fechaStr).split('-');
+      const anio = parts[0] || '';
+      const mesIdx = Math.max(0, Math.min(11, (parseInt(parts[1], 10) || 1) - 1));
+      const dia = parseInt(parts[2], 10) || 1;
+      const corteNum = dia <= 15 ? 1 : 2;
+      const labelMes = `${MESES_ES[mesIdx]} ${anio}`;
+      return {
+        key: `${anio}-${String(mesIdx + 1).padStart(2, '0')}-C${corteNum}`,
+        labelMes,
+        corteNum,
+        corteLabel: `Corte ${corteNum}`
+      };
+    }
 
     function fmtCOP(num) {
       const n = Math.round(Number(num) || 0);
@@ -913,12 +934,16 @@
       const navCat = document.getElementById('nav-catalogos');
       if (navCat) navCat.classList.toggle('hidden', !puedeCatalogos);
 
+      const navLiq = document.getElementById('nav-liquidado');
+      if (navLiq) navLiq.classList.toggle('hidden', currentUser.rol !== 'CONDUCTOR');
+
       const navForm = document.getElementById('nav-form');
       if (navForm) navForm.classList.toggle('hidden', !tienePermiso('crear_viajes'));
 
       const btnCta = document.getElementById('btnCtaRegistrar');
       if (btnCta) btnCta.classList.toggle('hidden', !tienePermiso('crear_viajes'));
 
+      adminSelectedConductorId = null;
       poblarSelectsBase();
       irAVista('inicio');
     }
@@ -929,7 +954,7 @@
         view = 'inicio';
       }
 
-      ['inicio', 'form', 'ver', 'catalogos', 'exportar'].forEach(v => {
+      ['inicio', 'form', 'ver', 'catalogos', 'exportar', 'liquidado'].forEach(v => {
         const el = document.getElementById('view-' + v);
         if (el) el.classList.toggle('hidden', v !== view);
         const navBtn = document.getElementById('nav-' + v);
@@ -940,6 +965,9 @@
           if (v === 'catalogos' && currentUser?.rol !== 'ADMIN') {
             navBtn.classList.add('hidden');
           }
+          if (v === 'liquidado' && currentUser?.rol !== 'CONDUCTOR') {
+            navBtn.classList.add('hidden');
+          }
           if (v === 'form' && !tienePermiso('crear_viajes')) {
             navBtn.classList.add('hidden');
           }
@@ -947,14 +975,244 @@
       });
 
       if (view === 'inicio') renderInicio();
+      if (view === 'liquidado') {
+        corteEnDetalleKey = null;
+        renderLiquidadosConductor();
+      }
       if (view === 'catalogos') renderCatalogos();
       if (view === 'exportar') renderExportar();
+    }
+
+    function abrirConductorAdmin(conductorId) {
+      adminSelectedConductorId = conductorId;
+      renderInicio();
+    }
+
+    function volverAConductoresAdmin() {
+      adminSelectedConductorId = null;
+      renderInicio();
+    }
+
+    function abrirModalLiquidarPeriodo() {
+      if (!adminSelectedConductorId) return;
+      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+      document.getElementById('liq-conductor-nombre').textContent = cond ? cond.nombre : 'este conductor';
+
+      // Poblar selector de mes (mes actual, anterior y siguiente)
+      const hoy = new Date();
+      const selMes = document.getElementById('liq-mes');
+      const opcionesMes = [];
+      for (let offset = -1; offset <= 1; offset++) {
+        const d = new Date(hoy.getFullYear(), hoy.getMonth() + offset, 1);
+        opcionesMes.push(`${MESES_ES[d.getMonth()]} ${d.getFullYear()}`);
+      }
+      const mesActualLabel = `${MESES_ES[hoy.getMonth()]} ${hoy.getFullYear()}`;
+      selMes.innerHTML = opcionesMes.map(m => `<option value="${m}" ${m === mesActualLabel ? 'selected' : ''}>${m}</option>`).join('');
+
+      // Sugerir Corte 1 o Corte 2 según el día actual
+      document.getElementById('liq-corte').value = hoy.getDate() <= 15 ? '1' : '2';
+
+      // Listar viajes pendientes del conductor con checkboxes
+      const pendientes = (state.viajes || []).filter(v => v.conductorId === adminSelectedConductorId && !v.liquidado);
+      const listEl = document.getElementById('liq-viajes-list');
+      if (pendientes.length === 0) {
+        listEl.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-3">No hay viajes pendientes por liquidar.</p>`;
+      } else {
+        listEl.innerHTML = pendientes.map(v => {
+          const t = calcularTotalesViaje(v);
+          return `
+            <label class="flex items-start gap-2.5 bg-white p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-emerald-400">
+              <input type="checkbox" class="liq-viaje-chk mt-0.5 accent-emerald-600 w-4 h-4 shrink-0" value="${v.id}" checked onchange="actualizarContadorLiquidar()" />
+              <div class="min-w-0 flex-1 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-extrabold text-slate-900">Viaje ${v.numero} • ${fmtFechaCorta(v.fecha)}</span>
+                  <span class="font-bold text-amber-700 shrink-0">$${fmtCOP(t.totalGastos)}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 truncate">${v.origen} → ${v.destino}</p>
+              </div>
+            </label>
+          `;
+        }).join('');
+      }
+      actualizarContadorLiquidar();
+      document.getElementById('modal-liquidar').classList.remove('hidden');
+    }
+
+    function actualizarContadorLiquidar() {
+      const n = document.querySelectorAll('.liq-viaje-chk:checked').length;
+      const btn = document.getElementById('liq-confirm-btn');
+      if (btn) btn.textContent = `Confirmar (${n})`;
+    }
+
+    function toggleTodosViajesLiquidar() {
+      const chks = Array.from(document.querySelectorAll('.liq-viaje-chk'));
+      if (chks.length === 0) return;
+      const allChecked = chks.every(c => c.checked);
+      chks.forEach(c => { c.checked = !allChecked; });
+      actualizarContadorLiquidar();
+    }
+
+    function cerrarModalLiquidar() {
+      document.getElementById('modal-liquidar').classList.add('hidden');
+    }
+
+    function confirmarLiquidacionPeriodo() {
+      const corteMes = document.getElementById('liq-mes').value;
+      const corteNum = parseInt(document.getElementById('liq-corte').value, 10) || 1;
+      const selectedIds = Array.from(document.querySelectorAll('.liq-viaje-chk:checked')).map(c => c.value);
+
+      if (selectedIds.length === 0) {
+        showToast('Selecciona al menos un viaje para liquidar.', 'warning');
+        return;
+      }
+
+      const hoyStr = new Date().toISOString().slice(0, 10);
+      let liquidados = 0;
+      (state.viajes || []).forEach(v => {
+        if (selectedIds.includes(v.id)) {
+          v.liquidado = true;
+          v.corteMes = corteMes;
+          v.corteNum = corteNum;
+          v.fechaLiquidacion = hoyStr;
+          liquidados++;
+        }
+      });
+      cerrarModalLiquidar();
+      saveState();
+      renderInicio();
+      showToast(`${liquidados} viaje(s) asignados a ${corteMes} • Corte ${corteNum}.`);
     }
 
     function renderInicio() {
       const lista = document.getElementById('listaViajes');
       if (!lista) return;
-      const visibles = obtenerViajesVisibles();
+      const tituloEl = document.getElementById('inicio-titulo');
+      const condHeader = document.getElementById('adminConductorHeader');
+      const liqBar = document.getElementById('adminLiquidarBar');
+
+      // MODO ADMIN: Resumen por conductor o detalle de un conductor
+      if (currentUser && currentUser.rol === 'ADMIN') {
+        const todos = state.viajes || [];
+
+        if (!adminSelectedConductorId) {
+          condHeader.classList.add('hidden');
+          liqBar.classList.add('hidden');
+          tituloEl.textContent = 'Viajes por conductor';
+
+          const totalGastosPeriodo = todos.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
+          document.getElementById('statViajesCount').textContent = todos.length;
+          document.getElementById('statTotalGastos').textContent = `$ ${fmtCOP(totalGastosPeriodo)}`;
+
+          const mapCond = new Map();
+          (state.conductores || []).forEach(c => {
+            mapCond.set(c.id, { id: c.id, nombre: c.nombre, placa: c.placa, viajes: 0, gastos: 0, anticipos: 0 });
+          });
+          todos.forEach(v => {
+            if (!mapCond.has(v.conductorId)) {
+              mapCond.set(v.conductorId, { id: v.conductorId, nombre: v.conductorNombre || 'Conductor', placa: v.placaSnapshot || '', viajes: 0, gastos: 0, anticipos: 0 });
+            }
+            const item = mapCond.get(v.conductorId);
+            const t = calcularTotalesViaje(v);
+            item.viajes += 1;
+            item.gastos += t.totalGastos;
+            item.anticipos += t.totalAnticipos;
+            if (!item.placa && v.placaSnapshot) item.placa = v.placaSnapshot;
+          });
+
+          const resumen = Array.from(mapCond.values());
+          if (resumen.length === 0) {
+            lista.innerHTML = `<div class="bg-white rounded-2xl p-6 border border-slate-200 text-center text-xs text-slate-500">No hay conductores registrados.</div>`;
+            return;
+          }
+
+          lista.innerHTML = resumen.map(c => `
+            <button type="button" onclick="abrirConductorAdmin('${c.id}')" class="w-full text-left bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:border-amber-400 transition space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-sm font-extrabold text-slate-900 truncate">${c.nombre}</p>
+                <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5 text-center pt-2 border-t border-slate-100">
+                <div class="bg-slate-50 rounded-lg p-1.5">
+                  <p class="text-[9px] font-bold text-slate-400 uppercase">Placa</p>
+                  <p class="text-[11px] font-extrabold text-slate-800">${c.placa || '-'}</p>
+                </div>
+                <div class="bg-slate-50 rounded-lg p-1.5">
+                  <p class="text-[9px] font-bold text-slate-400 uppercase">Viajes</p>
+                  <p class="text-[11px] font-extrabold text-slate-800">${c.viajes}</p>
+                </div>
+                <div class="bg-amber-50 rounded-lg p-1.5">
+                  <p class="text-[9px] font-bold text-amber-600 uppercase">Gastos</p>
+                  <p class="text-[11px] font-extrabold text-amber-700">$${fmtCOP(c.gastos)}</p>
+                </div>
+                <div class="bg-emerald-50 rounded-lg p-1.5">
+                  <p class="text-[9px] font-bold text-emerald-600 uppercase">Anticipos</p>
+                  <p class="text-[11px] font-extrabold text-emerald-700">$${fmtCOP(c.anticipos)}</p>
+                </div>
+              </div>
+            </button>
+          `).join('');
+          return;
+        }
+
+        // Vista interna de un conductor seleccionado
+        const condObj = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+        const viajesCond = todos.filter(v => v.conductorId === adminSelectedConductorId);
+        const totalGastosCond = viajesCond.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
+
+        condHeader.classList.remove('hidden');
+        document.getElementById('adminCondNombre').textContent = condObj ? condObj.nombre : 'Conductor';
+        document.getElementById('adminCondPlaca').textContent = condObj ? `Placa: ${condObj.placa}` : '';
+        tituloEl.textContent = 'Viajes del conductor';
+        document.getElementById('statViajesCount').textContent = viajesCond.length;
+        document.getElementById('statTotalGastos').textContent = `$ ${fmtCOP(totalGastosCond)}`;
+
+        const tienePendientes = viajesCond.some(v => !v.liquidado);
+        liqBar.classList.toggle('hidden', !tienePendientes);
+
+        if (viajesCond.length === 0) {
+          lista.innerHTML = `<div class="bg-white rounded-2xl p-6 border border-slate-200 text-center text-xs text-slate-500">Este conductor no tiene viajes registrados.</div>`;
+          return;
+        }
+
+        lista.innerHTML = viajesCond.map(v => {
+          const t = calcularTotalesViaje(v);
+          return `
+            <div class="bg-white rounded-2xl p-4 border ${v.liquidado ? 'border-emerald-200' : 'border-slate-200'} shadow-sm space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-extrabold text-slate-900">Viaje ${v.numero}</h3>
+                    ${v.liquidado ? '<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">LIQUIDADO</span>' : '<span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">PENDIENTE</span>'}
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-0.5">${fmtFechaCorta(v.fecha)} • ${v.origen} → ${v.destino}</p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="text-[10px] text-slate-400 font-semibold uppercase">Gastos</p>
+                  <p class="text-sm font-extrabold text-amber-600">$ ${fmtCOP(t.totalGastos)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                <button onclick="verViaje('${v.id}')" class="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-eye"></i> Ver viaje
+                </button>
+                <button onclick="openFormViaje('${v.id}')" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-pen"></i> Editar
+                </button>
+                <button onclick="eliminarViaje('${v.id}')" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      // MODO CONDUCTOR: Solo viajes pendientes
+      condHeader.classList.add('hidden');
+      liqBar.classList.add('hidden');
+      tituloEl.textContent = 'Viajes del periodo';
+      const visibles = obtenerViajesVisibles().filter(v => !v.liquidado);
 
       const totalGastosPeriodo = visibles.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
       document.getElementById('statViajesCount').textContent = visibles.length;
@@ -964,8 +1222,8 @@
         lista.innerHTML = `
           <div class="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-2">
             <i class="fa-solid fa-truck text-3xl text-slate-300"></i>
-            <p class="text-sm font-bold text-slate-700">No hay viajes registrados</p>
-            <p class="text-xs text-slate-500">Usa el botón "Registrar viaje" para agregar el primero.</p>
+            <p class="text-sm font-bold text-slate-700">No hay viajes pendientes</p>
+            <p class="text-xs text-slate-500">Usa el botón "Registrar viaje" para agregar uno nuevo o revisa la pestaña Liquidado.</p>
           </div>
         `;
         return;
@@ -1006,6 +1264,152 @@
           </div>
         `;
       }).join('');
+    }
+
+    function renderLiquidadosConductor() {
+      const lista = document.getElementById('listaLiquidados');
+      if (!lista) return;
+      const liquidados = obtenerViajesVisibles().filter(v => v.liquidado);
+      const totalGastos = liquidados.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
+      document.getElementById('statLiquidadosCount').textContent = liquidados.length;
+      document.getElementById('statLiquidadosGastos').textContent = `$ ${fmtCOP(totalGastos)}`;
+
+      if (liquidados.length === 0) {
+        lista.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-2">
+            <i class="fa-solid fa-circle-check text-3xl text-slate-300"></i>
+            <p class="text-sm font-bold text-slate-700">Aún no tienes viajes liquidados</p>
+            <p class="text-xs text-slate-500">Cuando el administrador liquide tu periodo aparecerán aquí.</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Agrupar por Mes -> Corte 1 / Corte 2 usando el corte asignado explícitamente (si existe)
+      const mesesMap = new Map();
+      liquidados.forEach(v => {
+        const info = (v.corteMes && v.corteNum)
+          ? { labelMes: v.corteMes, corteNum: Number(v.corteNum) }
+          : obtenerClaveCorte(v.fechaLiquidacion || v.fecha);
+        if (!mesesMap.has(info.labelMes)) {
+          mesesMap.set(info.labelMes, {
+            labelMes: info.labelMes,
+            c1: { key: `${info.labelMes}|1`, viajes: [] },
+            c2: { key: `${info.labelMes}|2`, viajes: [] }
+          });
+        }
+        const m = mesesMap.get(info.labelMes);
+        if (info.corteNum === 1) m.c1.viajes.push(v);
+        else m.c2.viajes.push(v);
+      });
+
+      // Si el usuario eligió "Ver viajes" de un corte específico
+      if (corteEnDetalleKey) {
+        const [mesLabel, cNumStr] = corteEnDetalleKey.split('|');
+        const mesObj = mesesMap.get(mesLabel);
+        const viajesCorte = mesObj ? (cNumStr === '1' ? mesObj.c1.viajes : mesObj.c2.viajes) : [];
+        lista.innerHTML = `
+          <div class="flex items-center justify-between bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
+            <button type="button" onclick="corteEnDetalleKey=null; renderLiquidadosConductor();" class="flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-xl">
+              <i class="fa-solid fa-arrow-left"></i> Cortes
+            </button>
+            <span class="text-xs font-extrabold text-emerald-700">${mesLabel} • Corte ${cNumStr}</span>
+          </div>
+          ${viajesCorte.map(v => {
+            const t = calcularTotalesViaje(v);
+            return `
+              <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h3 class="text-sm font-extrabold text-slate-900">Viaje ${v.numero}</h3>
+                      <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">LIQUIDADO</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">${fmtFechaCorta(v.fecha)} • ${v.origen} → ${v.destino}</p>
+                    ${v.fechaLiquidacion ? `<p class="text-[10px] text-emerald-700 font-semibold mt-0.5">Liquidado hasta: ${fmtFechaCorta(v.fechaLiquidacion)}</p>` : ''}
+                  </div>
+                  <div class="text-right">
+                    <p class="text-[10px] text-slate-400 font-semibold uppercase">Total gastos</p>
+                    <p class="text-sm font-extrabold text-emerald-700">$ ${fmtCOP(t.totalGastos)}</p>
+                  </div>
+                </div>
+                <div class="pt-2 border-t border-slate-100">
+                  <button onclick="verViaje('${v.id}')" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-eye"></i> Ver viaje
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        `;
+        return;
+      }
+
+      // Vista agrupada: Mes | Corte 1 | Corte 2
+      lista.innerHTML = Array.from(mesesMap.values()).map(m => `
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-slate-900">${m.labelMes}</h3>
+            <span class="text-[10px] font-bold text-slate-500">${m.c1.viajes.length + m.c2.viajes.length} viaje(s)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="abrirResumenCorte('${m.labelMes.replace(/'/g, "\\'")}', 1)" ${m.c1.viajes.length === 0 ? 'disabled' : ''} class="p-3 rounded-xl border text-left transition ${m.c1.viajes.length > 0 ? 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 cursor-pointer' : 'border-slate-100 bg-slate-50 opacity-50 cursor-not-allowed'}">
+              <p class="text-xs font-extrabold text-slate-900">Corte 1</p>
+              <p class="text-[10px] text-slate-500">Días 1 – 15</p>
+              <p class="text-[11px] font-bold text-emerald-700 mt-1">${m.c1.viajes.length} viaje(s)</p>
+            </button>
+            <button type="button" onclick="abrirResumenCorte('${m.labelMes.replace(/'/g, "\\'")}', 2)" ${m.c2.viajes.length === 0 ? 'disabled' : ''} class="p-3 rounded-xl border text-left transition ${m.c2.viajes.length > 0 ? 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 cursor-pointer' : 'border-slate-100 bg-slate-50 opacity-50 cursor-not-allowed'}">
+              <p class="text-xs font-extrabold text-slate-900">Corte 2</p>
+              <p class="text-[10px] text-slate-500">Días 16 – 31</p>
+              <p class="text-[11px] font-bold text-emerald-700 mt-1">${m.c2.viajes.length} viaje(s)</p>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function abrirResumenCorte(labelMes, corteNum) {
+      const liquidados = obtenerViajesVisibles().filter(v => {
+        if (!v.liquidado) return false;
+        const info = (v.corteMes && v.corteNum)
+          ? { labelMes: v.corteMes, corteNum: Number(v.corteNum) }
+          : obtenerClaveCorte(v.fechaLiquidacion || v.fecha);
+        return info.labelMes === labelMes && info.corteNum === corteNum;
+      });
+      if (liquidados.length === 0) return;
+
+      let totalValorViajes = 0;
+      let totalGastos = 0;
+      let totalAnticipos = 0;
+      liquidados.forEach(v => {
+        const t = calcularTotalesViaje(v);
+        totalValorViajes += Number(v.valorViaje) || 0;
+        totalGastos += t.totalGastos;
+        totalAnticipos += t.totalAnticipos;
+      });
+      const diferenciaTotal = totalAnticipos - totalGastos;
+
+      corteSeleccionadoKey = `${labelMes}|${corteNum}`;
+      document.getElementById('mc-titulo').textContent = `${labelMes} • Corte ${corteNum}`;
+      document.getElementById('mc-viajes').textContent = liquidados.length;
+      document.getElementById('mc-valor-viajes').textContent = `$ ${fmtCOP(totalValorViajes)}`;
+      document.getElementById('mc-gastos').textContent = `$ ${fmtCOP(totalGastos)}`;
+      document.getElementById('mc-anticipos').textContent = `$ ${fmtCOP(totalAnticipos)}`;
+      const difEl = document.getElementById('mc-diferencia');
+      difEl.textContent = `$ ${fmtCOP(diferenciaTotal)}`;
+      difEl.className = `text-sm font-extrabold ${diferenciaTotal >= 0 ? 'text-emerald-700' : 'text-red-600'}`;
+
+      document.getElementById('modal-corte-resumen').classList.remove('hidden');
+    }
+
+    function cerrarModalCorte() {
+      document.getElementById('modal-corte-resumen').classList.add('hidden');
+    }
+
+    function verViajesDelCorteSeleccionado() {
+      cerrarModalCorte();
+      corteEnDetalleKey = corteSeleccionadoKey;
+      renderLiquidadosConductor();
     }
 
     function eliminarViaje(id) {
