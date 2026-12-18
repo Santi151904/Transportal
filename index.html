@@ -721,48 +721,44 @@
       </div>
 
       <div id="mpl-resumen" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs"></div>
-    </div>
-  </div>
 
-  <!-- MODAL RESUMEN DE CORTE LIQUIDADO -->
-  <div id="modal-corte-resumen" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4">
-      <div class="flex items-start justify-between gap-2">
-        <div>
-          <p class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Resumen del corte</p>
-          <h3 id="mc-titulo" class="text-base font-extrabold text-slate-900">Diciembre • Corte 1</h3>
+      <!-- CONFIGURACIÓN GLOBAL Y CUADROS DE LIQUIDACIÓN (COMO TU HOJA) -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-200 text-xs">
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2">
+          <h4 class="text-[11px] font-extrabold uppercase text-slate-700">Parámetros globales</h4>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Salario base</label>
+              <input type="text" id="cfg-salario-base" inputmode="numeric" oninput="formatearInputMoneda(this); actualizarCalculosPlanilla();" placeholder="$875.453" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">% Comisión cond.</label>
+              <input type="number" id="cfg-comision-pct" step="0.1" min="0" max="100" oninput="actualizarCalculosPlanilla()" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Salud %</label>
+              <input type="number" id="cfg-salud-pct" step="0.1" min="0" max="100" oninput="actualizarCalculosPlanilla()" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Pensión %</label>
+              <input type="number" id="cfg-pension-pct" step="0.1" min="0" max="100" oninput="actualizarCalculosPlanilla()" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Préstamos</label>
+              <input type="text" id="cfg-prestamos" inputmode="numeric" oninput="formatearInputMoneda(this); actualizarCalculosPlanilla();" placeholder="$0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500">Prima pagada</label>
+              <input type="text" id="cfg-prima" inputmode="numeric" oninput="formatearInputMoneda(this); actualizarCalculosPlanilla();" placeholder="$0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold bg-white" />
+            </div>
+          </div>
+          <button type="button" onclick="guardarConfigNominaPlanilla()" class="w-full py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-400 text-[11px] font-bold">
+            Guardar parámetros
+          </button>
         </div>
-        <button onclick="cerrarModalCorte()" class="text-slate-400 hover:text-slate-700 p-1">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
-      <div class="space-y-2 bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-xs">
-        <div class="flex justify-between items-center">
-          <span class="text-slate-600 font-medium">Viajes totales</span>
-          <strong id="mc-viajes" class="text-slate-900 text-sm">0</strong>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-slate-600 font-medium">Valor de los viajes</span>
-          <strong id="mc-valor-viajes" class="text-slate-900">$ 0</strong>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-slate-600 font-medium">Valor de los gastos</span>
-          <strong id="mc-gastos" class="text-amber-700">$ 0</strong>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-slate-600 font-medium">Valor de los anticipos</span>
-          <strong id="mc-anticipos" class="text-emerald-700">$ 0</strong>
-        </div>
-        <div class="flex justify-between items-center pt-2 border-t border-slate-200">
-          <span class="text-slate-800 font-extrabold">Diferencia total</span>
-          <strong id="mc-diferencia" class="text-sm font-extrabold text-slate-900">$ 0</strong>
-        </div>
-      </div>
-      <div class="flex justify-end gap-2">
-        <button onclick="cerrarModalCorte()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Cerrar</button>
-        <button onclick="verViajesDelCorteSeleccionado()" class="flex-1 py-2.5 rounded-xl text-xs font-extrabold text-white bg-slate-900 hover:bg-slate-800 flex items-center justify-center gap-1.5">
-          <i class="fa-solid fa-eye"></i> Ver viajes
-        </button>
+
+        <div id="mpl-ibc-box" class="bg-blue-50/70 rounded-xl p-3 border border-blue-200 space-y-1.5"></div>
+        <div id="mpl-pago-box" class="bg-emerald-50/70 rounded-xl p-3 border border-emerald-200 space-y-1.5"></div>
       </div>
     </div>
   </div>
@@ -1287,7 +1283,10 @@
 
         // Vista interna de un conductor seleccionado
         const condObj = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
-        const viajesCond = todos.filter(v => v.conductorId === adminSelectedConductorId);
+        const viajesCond = todos
+          .filter(v => v.conductorId === adminSelectedConductorId)
+          .slice()
+          .sort((a, b) => (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0));
         const totalGastosCond = viajesCond.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
 
         condHeader.classList.remove('hidden');
@@ -1351,22 +1350,10 @@
       condHeader.classList.add('hidden');
       liqBar.classList.add('hidden');
       tituloEl.textContent = 'Viajes del periodo';
-      const visibles = obtenerViajesVisibles().filter(v => !v.liquidado);
-
-      const totalGastosPeriodo = visibles.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
-      document.getElementById('statViajesCount').textContent = visibles.length;
-      document.getElementById('statTotalGastos').textContent = `$ ${fmtCOP(totalGastosPeriodo)}`;
-
-      if (visibles.length === 0) {
-        lista.innerHTML = `
-          <div class="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-2">
-            <i class="fa-solid fa-truck text-3xl text-slate-300"></i>
-            <p class="text-sm font-bold text-slate-700">No hay viajes pendientes</p>
-            <p class="text-xs text-slate-500">Usa el botón "Registrar viaje" para agregar uno nuevo o revisa la pestaña Liquidado.</p>
-          </div>
-        `;
-        return;
-      }
+      const visibles = obtenerViajesVisibles()
+        .filter(v => !v.liquidado)
+        .slice()
+        .sort((a, b) => (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0));
 
       lista.innerHTML = visibles.map(v => {
         const t = calcularTotalesViaje(v);
@@ -1404,6 +1391,169 @@
           </div>
         `;
       }).join('');
+    }
+
+    let planillaTotalesTemp = { sAnt: 0, sGExt: 0, sPeajesEf: 0, sPeajesEl: 0, sCombEf: 0, sCombCr: 0, sOtros: 0, sOtrosCr: 0, sNoRec: 0, sValor: 0 };
+
+    function abrirModalPlanillaConductor() {
+      if (!adminSelectedConductorId) return;
+      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+      const viajes = (state.viajes || [])
+        .filter(v => v.conductorId === adminSelectedConductorId)
+        .slice()
+        .sort((a, b) => (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0));
+      document.getElementById('mpl-subtitulo').textContent = `Conductor: ${cond ? cond.nombre : ''} • Placa: ${cond ? cond.placa : ''}`;
+
+      let sPeajesEf = 0, sPeajesEl = 0, sCombEf = 0, sCombCr = 0, sAnt = 0, sGExt = 0, sOtros = 0, sOtrosCr = 0, sNoRec = 0, sValor = 0;
+
+      document.getElementById('mpl-body').innerHTML = viajes.map((v, i) => {
+        const t = calcularTotalesViaje(v);
+        const pe = Number(v.peajesElectronicos) || 0;
+        const cc = Number(v.combustibleCredito) || 0;
+        const ge = Number(v.gastosExternos) || 0;
+        const oc = Number(v.otrosGastosCredito) || 0;
+        const nr = Number(v.gastosNoReconocidos) || 0;
+        const vv = Number(v.valorViaje) || 0;
+
+        sPeajesEf += t.totalPeajes;
+        sPeajesEl += pe;
+        sCombEf += t.totalCombustible;
+        sCombCr += cc;
+        sAnt += t.totalAnticipos;
+        sGExt += ge;
+        sOtros += t.totalOtros;
+        sOtrosCr += oc;
+        sNoRec += nr;
+        sValor += vv;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="border border-slate-300 px-1.5 py-1 text-center font-bold">${v.numero || (i + 1)}</td>
+            <td class="border border-slate-300 px-1.5 py-1 whitespace-nowrap">${fmtFechaCorta(v.fecha)}</td>
+            <td class="border border-slate-300 px-1.5 py-1">${v.origen || ''}</td>
+            <td class="border border-slate-300 px-1.5 py-1">${v.destino || ''}</td>
+            <td class="border border-slate-300 px-1.5 py-1">${v.empresaNombre || ''}</td>
+            <td class="border border-slate-300 px-1.5 py-1">${v.manifiesto || ''}</td>
+            <td class="border border-slate-300 px-1.5 py-1">${(v.remisiones || []).join('-')}</td>
+            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalPeajes)}</td>
+            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(pe)}</td>
+            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalCombustible)}</td>
+            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(cc)}</td>
+            <td class="border border-slate-300 px-1.5 py-1 text-right font-semibold text-emerald-700">$${fmtCOP(t.totalAnticipos)}</td>
+            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(ge)}</td>
+            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalOtros)}</td>
+            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(oc)}</td>
+            <td class="border border-slate-300 px-1.5 py-1 text-right font-bold">$${fmtCOP(vv)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('mpl-foot').innerHTML = `
+        <tr>
+          <td colspan="7" class="border border-slate-400 px-2 py-1.5 text-right">TOTALES</td>
+          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sPeajesEf)}</td>
+          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sPeajesEl)}</td>
+          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sCombEf)}</td>
+          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sCombCr)}</td>
+          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sAnt)}</td>
+          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sGExt)}</td>
+          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sOtros)}</td>
+          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sOtrosCr)}</td>
+          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sValor)}</td>
+        </tr>
+      `;
+
+      planillaTotalesTemp = { sPeajesEf, sPeajesEl, sCombEf, sCombCr, sAnt, sGExt, sOtros, sOtrosCr, sNoRec, sValor };
+
+      const totalGastosEfectivo = sPeajesEf + sCombEf + sOtros;
+      const totalCostosGastosAnt = totalGastosEfectivo + sPeajesEl + sCombCr + sGExt + sOtrosCr + sAnt;
+      const difEfectivo = sAnt - (totalGastosEfectivo - sNoRec);
+
+      document.getElementById('mpl-resumen').innerHTML = `
+        <div class="bg-slate-100 rounded-xl p-2 border border-slate-200"><p class="text-[9px] font-bold text-slate-500 uppercase">Costos, Gastos y Ant.</p><p class="font-extrabold text-slate-900">$${fmtCOP(totalCostosGastosAnt)}</p></div>
+        <div class="bg-amber-50 rounded-xl p-2 border border-amber-200"><p class="text-[9px] font-bold text-amber-700 uppercase">Gastos Efectivo</p><p class="font-extrabold text-amber-800">$${fmtCOP(totalGastosEfectivo)}</p></div>
+        <div class="bg-slate-50 rounded-xl p-2 border border-slate-200"><p class="text-[9px] font-bold text-slate-500 uppercase">No Reconocidos</p><p class="font-extrabold text-slate-700">$${fmtCOP(sNoRec)}</p></div>
+        <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-200"><p class="text-[9px] font-bold text-emerald-700 uppercase">Total Anticipos</p><p class="font-extrabold text-emerald-800">$${fmtCOP(sAnt)}</p></div>
+        <div class="bg-blue-50 rounded-xl p-2 border border-blue-200"><p class="text-[9px] font-bold text-blue-700 uppercase">Diferencia Efectivo</p><p class="font-extrabold ${difEfectivo >= 0 ? 'text-emerald-700' : 'text-red-600'}">$${fmtCOP(difEfectivo)}</p></div>
+      `;
+
+      // Cargar configuración global de nómina y comisión del conductor
+      const cfg = state.configNomina || { salarioBase: 875453, saludPct: 4, pensionPct: 4 };
+      document.getElementById('cfg-salario-base').value = cfg.salarioBase ? '$' + fmtCOP(cfg.salarioBase) : '';
+      document.getElementById('cfg-salud-pct').value = cfg.saludPct ?? 4;
+      document.getElementById('cfg-pension-pct').value = cfg.pensionPct ?? 4;
+      document.getElementById('cfg-comision-pct').value = (cond && cond.comisionPct != null) ? cond.comisionPct : 8;
+      document.getElementById('cfg-prestamos').value = (cond && cond.prestamos) ? '$' + fmtCOP(cond.prestamos) : '';
+      document.getElementById('cfg-prima').value = (cond && cond.primaPagada) ? '$' + fmtCOP(cond.primaPagada) : '';
+
+      actualizarCalculosPlanilla();
+      document.getElementById('modal-planilla').classList.remove('hidden');
+    }
+
+    function actualizarCalculosPlanilla() {
+      const { sPeajesEf, sCombEf, sOtros, sNoRec, sAnt, sValor } = planillaTotalesTemp;
+      const totalGastosEfectivo = sPeajesEf + sCombEf + sOtros;
+      const difEfectivo = sAnt - (totalGastosEfectivo - sNoRec);
+
+      const salarioBase = parseCOP(document.getElementById('cfg-salario-base').value);
+      const comisionPct = parseFloat(document.getElementById('cfg-comision-pct').value) || 0;
+      const saludPct = parseFloat(document.getElementById('cfg-salud-pct').value) || 0;
+      const pensionPct = parseFloat(document.getElementById('cfg-pension-pct').value) || 0;
+      const prestamos = parseCOP(document.getElementById('cfg-prestamos').value);
+      const primaPagada = parseCOP(document.getElementById('cfg-prima').value);
+
+      const comisionVal = Math.round(sValor * (comisionPct / 100));
+      const subtotalBase = comisionVal + salarioBase;
+      const ibcSegSocial = Math.round(subtotalBase * 0.60);
+
+      const saludVal = Math.round(ibcSegSocial * (saludPct / 100));
+      const pensionVal = Math.round(ibcSegSocial * (pensionPct / 100));
+
+      const difDevengado = difEfectivo < 0 ? Math.abs(difEfectivo) : 0; // saldo a favor conductor si gastó más de los anticipos
+      const difDeduccion = difEfectivo > 0 ? difEfectivo : 0; // a descontar si le sobraron anticipos
+
+      const totalDevengado = salarioBase + comisionVal + difDevengado + primaPagada;
+      const totalDeduccion = difDeduccion + saludVal + pensionVal + prestamos;
+      const totalAPagar = totalDevengado - totalDeduccion;
+
+      document.getElementById('mpl-ibc-box').innerHTML = `
+        <h4 class="text-[11px] font-extrabold uppercase text-blue-900">Base y Seguridad Social</h4>
+        <div class="flex justify-between"><span>VR Base del viaje</span><strong>$${fmtCOP(sValor)}</strong></div>
+        <div class="flex justify-between"><span>Comisión (${comisionPct}%)</span><strong>$${fmtCOP(comisionVal)}</strong></div>
+        <div class="flex justify-between"><span>Básico</span><strong>$${fmtCOP(salarioBase)}</strong></div>
+        <div class="flex justify-between border-t border-blue-200 pt-1"><span>Subtotal</span><strong>$${fmtCOP(subtotalBase)}</strong></div>
+        <div class="flex justify-between bg-blue-100 px-2 py-1 rounded-lg font-extrabold text-blue-950">
+          <span>IBC Seg. Social (60%)</span><span>$${fmtCOP(ibcSegSocial)}</span>
+        </div>
+      `;
+
+      document.getElementById('mpl-pago-box').innerHTML = `
+        <h4 class="text-[11px] font-extrabold uppercase text-emerald-900">Detalle de Pago</h4>
+        <div class="flex justify-between"><span>Salario + Comisión</span><strong class="text-emerald-800">$${fmtCOP(salarioBase + comisionVal)}</strong></div>
+        <div class="flex justify-between"><span>Dif. gastos (${difEfectivo < 0 ? 'a favor' : 'deducción'})</span><strong>$${fmtCOP(Math.abs(difEfectivo))}</strong></div>
+        <div class="flex justify-between"><span>Salud (${saludPct}%)</span><strong class="text-red-700">-$${fmtCOP(saludVal)}</strong></div>
+        <div class="flex justify-between"><span>Pensión (${pensionPct}%)</span><strong class="text-red-700">-$${fmtCOP(pensionVal)}</strong></div>
+        <div class="flex justify-between"><span>Préstamos / Prima</span><strong>-$${fmtCOP(prestamos)} / +$${fmtCOP(primaPagada)}</strong></div>
+        <div class="flex justify-between bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg font-extrabold text-sm mt-1">
+          <span>TOTAL A PAGAR</span><span>$${fmtCOP(totalAPagar)}</span>
+        </div>
+      `;
+    }
+
+    function guardarConfigNominaPlanilla() {
+      state.configNomina = {
+        salarioBase: parseCOP(document.getElementById('cfg-salario-base').value),
+        saludPct: parseFloat(document.getElementById('cfg-salud-pct').value) || 0,
+        pensionPct: parseFloat(document.getElementById('cfg-pension-pct').value) || 0
+      };
+      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+      if (cond) {
+        cond.comisionPct = parseFloat(document.getElementById('cfg-comision-pct').value) || 0;
+        cond.prestamos = parseCOP(document.getElementById('cfg-prestamos').value);
+        cond.primaPagada = parseCOP(document.getElementById('cfg-prima').value);
+      }
+      saveState();
+      showToast('Parámetros de nómina y comisión guardados.');
     }
 
     function renderLiquidadosConductor() {
@@ -1622,86 +1772,6 @@
       saveState();
       renderInicio();
       showToast(`Viaje ${v.numero} marcado como REVISADO.`);
-    }
-
-    function abrirModalPlanillaConductor() {
-      if (!adminSelectedConductorId) return;
-      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
-      const viajes = (state.viajes || []).filter(v => v.conductorId === adminSelectedConductorId);
-      document.getElementById('mpl-subtitulo').textContent = `Conductor: ${cond ? cond.nombre : ''} • Placa: ${cond ? cond.placa : ''}`;
-
-      let sPeajesEf = 0, sPeajesEl = 0, sCombEf = 0, sCombCr = 0, sAnt = 0, sGExt = 0, sOtros = 0, sOtrosCr = 0, sNoRec = 0, sValor = 0;
-
-      document.getElementById('mpl-body').innerHTML = viajes.map((v, i) => {
-        const t = calcularTotalesViaje(v);
-        const pe = Number(v.peajesElectronicos) || 0;
-        const cc = Number(v.combustibleCredito) || 0;
-        const ge = Number(v.gastosExternos) || 0;
-        const oc = Number(v.otrosGastosCredito) || 0;
-        const nr = Number(v.gastosNoReconocidos) || 0;
-        const vv = Number(v.valorViaje) || 0;
-
-        sPeajesEf += t.totalPeajes;
-        sPeajesEl += pe;
-        sCombEf += t.totalCombustible;
-        sCombCr += cc;
-        sAnt += t.totalAnticipos;
-        sGExt += ge;
-        sOtros += t.totalOtros;
-        sOtrosCr += oc;
-        sNoRec += nr;
-        sValor += vv;
-
-        return `
-          <tr class="hover:bg-slate-50">
-            <td class="border border-slate-300 px-1.5 py-1 text-center font-bold">${v.numero || (i + 1)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 whitespace-nowrap">${fmtFechaCorta(v.fecha)}</td>
-            <td class="border border-slate-300 px-1.5 py-1">${v.origen || ''}</td>
-            <td class="border border-slate-300 px-1.5 py-1">${v.destino || ''}</td>
-            <td class="border border-slate-300 px-1.5 py-1">${v.empresaNombre || ''}</td>
-            <td class="border border-slate-300 px-1.5 py-1">${v.manifiesto || ''}</td>
-            <td class="border border-slate-300 px-1.5 py-1">${(v.remisiones || []).join('-')}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalPeajes)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(pe)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalCombustible)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(cc)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right font-semibold text-emerald-700">$${fmtCOP(t.totalAnticipos)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(ge)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalOtros)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(oc)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right font-bold">$${fmtCOP(vv)}</td>
-          </tr>
-        `;
-      }).join('');
-
-      document.getElementById('mpl-foot').innerHTML = `
-        <tr>
-          <td colspan="7" class="border border-slate-400 px-2 py-1.5 text-right">TOTALES</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sPeajesEf)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sPeajesEl)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sCombEf)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sCombCr)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sAnt)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sGExt)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sOtros)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sOtrosCr)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sValor)}</td>
-        </tr>
-      `;
-
-      const totalGastosEfectivo = sPeajesEf + sCombEf + sOtros;
-      const totalCostosGastosAnt = totalGastosEfectivo + sPeajesEl + sCombCr + sGExt + sOtrosCr + sAnt;
-      const difEfectivo = sAnt - (totalGastosEfectivo - sNoRec);
-
-      document.getElementById('mpl-resumen').innerHTML = `
-        <div class="bg-slate-100 rounded-xl p-2 border border-slate-200"><p class="text-[9px] font-bold text-slate-500 uppercase">Costos, Gastos y Ant.</p><p class="font-extrabold text-slate-900">$${fmtCOP(totalCostosGastosAnt)}</p></div>
-        <div class="bg-amber-50 rounded-xl p-2 border border-amber-200"><p class="text-[9px] font-bold text-amber-700 uppercase">Gastos Efectivo</p><p class="font-extrabold text-amber-800">$${fmtCOP(totalGastosEfectivo)}</p></div>
-        <div class="bg-slate-50 rounded-xl p-2 border border-slate-200"><p class="text-[9px] font-bold text-slate-500 uppercase">No Reconocidos</p><p class="font-extrabold text-slate-700">$${fmtCOP(sNoRec)}</p></div>
-        <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-200"><p class="text-[9px] font-bold text-emerald-700 uppercase">Total Anticipos</p><p class="font-extrabold text-emerald-800">$${fmtCOP(sAnt)}</p></div>
-        <div class="bg-blue-50 rounded-xl p-2 border border-blue-200"><p class="text-[9px] font-bold text-blue-700 uppercase">Diferencia Efectivo</p><p class="font-extrabold ${difEfectivo >= 0 ? 'text-emerald-700' : 'text-red-600'}">$${fmtCOP(difEfectivo)}</p></div>
-      `;
-
-      document.getElementById('modal-planilla').classList.remove('hidden');
     }
 
     function cerrarModalPlanilla() {
