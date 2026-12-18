@@ -113,9 +113,9 @@
           </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <div class="hidden sm:flex items-center gap-1 bg-slate-800/90 border border-slate-700 px-2 py-1 rounded-full">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            <span class="text-[10px] font-semibold text-emerald-300 whitespace-nowrap">Offline</span>
+          <div id="sync-badge" class="flex items-center gap-1 bg-slate-800/90 border border-slate-700 px-2 py-1 rounded-full">
+            <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            <span id="sync-text" class="text-[10px] font-semibold text-amber-300 whitespace-nowrap">Conectando</span>
           </div>
           <button onclick="cerrarSesion()" title="Cerrar sesión" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-red-600 border border-slate-700 text-[11px] font-bold text-slate-200 hover:text-white transition flex items-center gap-1">
             <i class="fa-solid fa-right-from-bracket"></i>
@@ -173,12 +173,12 @@
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de viaje *</label>
-                <input type="date" id="f-fecha" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
-              </div>
-              <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">N° de viaje *</label>
                 <input type="text" id="f-numero" required placeholder="Ej: 1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de viaje *</label>
+                <input type="date" id="f-fecha" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
               </div>
             </div>
 
@@ -196,13 +196,15 @@
             </div>
 
             <div class="grid grid-cols-2 gap-3">
-              <div>
+              <div class="relative">
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Origen *</label>
-                <input type="text" id="f-origen" list="ciudades-colombia" required placeholder="Buscar ciudad..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <input type="text" id="f-origen" oninput="buscarCiudadEnForm('origen')" onfocus="buscarCiudadEnForm('origen')" required placeholder="Buscar ciudad..." autocomplete="off" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <div id="origen-results" class="hidden absolute left-0 right-0 z-20 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto divide-y divide-slate-100"></div>
               </div>
-              <div>
+              <div class="relative">
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Destino *</label>
-                <input type="text" id="f-destino" list="ciudades-colombia" required placeholder="Buscar ciudad..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <input type="text" id="f-destino" oninput="buscarCiudadEnForm('destino')" onfocus="buscarCiudadEnForm('destino')" required placeholder="Buscar ciudad..." autocomplete="off" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <div id="destino-results" class="hidden absolute left-0 right-0 z-20 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto divide-y divide-slate-100"></div>
               </div>
             </div>
             <datalist id="ciudades-colombia"></datalist>
@@ -232,7 +234,7 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Valor viaje (opcional)</label>
-                <input type="number" id="f-valor-viaje" min="0" step="any" placeholder="$ 0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <input type="text" inputmode="numeric" id="f-valor-viaje" oninput="formatearInputMoneda(this)" placeholder="$0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Toneladas (opcional)</label>
@@ -320,11 +322,6 @@
                 </div>
               </div>
 
-              <div id="g-peajes-wrapper" class="bg-blue-50 border border-blue-200 rounded-lg p-2 flex items-center justify-between gap-2">
-                <label class="text-[11px] font-bold text-blue-900">Cantidad de peajes:</label>
-                <input type="number" id="g-cantidad-peajes" min="1" value="1" class="w-20 rounded-lg border border-blue-300 px-2 py-1 text-xs font-bold text-center bg-white" />
-              </div>
-
               <div>
                 <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Descripción (visible en comprobante) *</label>
                 <input type="text" id="g-descripcion" placeholder="Ej: Parqueadero nocturno Calarcá" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none" />
@@ -339,15 +336,15 @@
               <div class="grid grid-cols-3 gap-2">
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Subtotal *</label>
-                  <input type="number" id="g-subtotal" min="0" step="any" oninput="recalcularTotalGasto()" placeholder="0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
+                  <input type="text" inputmode="numeric" id="g-subtotal" oninput="formatearInputMoneda(this); recalcularTotalGasto();" placeholder="$0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">IVA</label>
-                  <input type="number" id="g-iva" min="0" step="any" value="0" oninput="recalcularTotalGasto()" placeholder="0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
+                  <input type="text" inputmode="numeric" id="g-iva" value="$0" oninput="formatearInputMoneda(this); recalcularTotalGasto();" placeholder="$0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Total *</label>
-                  <input type="number" id="g-total" min="0" step="any" placeholder="0" class="w-full rounded-lg border border-blue-400 px-2 py-1.5 text-xs font-bold bg-blue-50 text-blue-900" />
+                  <input type="text" inputmode="numeric" id="g-total" oninput="formatearInputMoneda(this)" placeholder="$0" class="w-full rounded-lg border border-blue-400 px-2 py-1.5 text-xs font-bold bg-blue-50 text-blue-900" />
                 </div>
               </div>
 
@@ -798,345 +795,8 @@
       } catch (e) {
         showToast('Error al guardar localmente (espacio lleno).', 'error');
       }
-    }
-
-    function fmtCOP(num) {
-      return (Number(num) || 0).toLocaleString('es-CO');
-    }
-
-    function fmtFechaCorta(iso) {
-      if (!iso) return '';
-      const [y, m, d] = iso.split('-');
-      return `${d}-${m}-${(y || '').slice(2)}`;
-    }
-
-    function calcularTotalesViaje(viaje) {
-      const totalAnticipos = (viaje.anticipos || []).reduce((acc, a) => acc + (Number(a.valor) || 0), 0);
-      const totalCombustible = (viaje.combustible || []).reduce((acc, c) => acc + (Number(c.valor) || 0), 0);
-      let totalPeajes = 0;
-      let cantPeajes = 0;
-      let totalOtros = 0;
-
-      (viaje.gastos || []).forEach(g => {
-        if (g.concepto === 'Peaje') {
-          totalPeajes += Number(g.total) || 0;
-          cantPeajes += Number(g.cantidadPeajes) || 1;
-        } else {
-          totalOtros += Number(g.total) || 0;
-        }
-      });
-
-      const totalGastos = totalCombustible + totalPeajes + totalOtros;
-      const saldoNeto = totalAnticipos - totalGastos;
-      return { totalAnticipos, totalCombustible, totalPeajes, cantPeajes, totalOtros, totalGastos, saldoNeto };
-    }
-
-    function showToast(msg, type = 'success') {
-      const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      const bg = type === 'error' ? 'bg-red-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-900';
-      const icon = type === 'error' ? 'fa-circle-exclamation' : type === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-check';
-      el.className = `${bg} text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 pointer-events-auto`;
-      el.innerHTML = `<i class="fa-solid ${icon}"></i><span>${msg}</span>`;
-      container.appendChild(el);
-      setTimeout(() => el.remove(), 3000);
-    }
-
-    function openConfirm(title, msg, onOk) {
-      document.getElementById('confirm-title').textContent = title;
-      document.getElementById('confirm-msg').textContent = msg;
-      confirmCallback = onOk;
-      document.getElementById('modal-confirm').classList.remove('hidden');
-      document.getElementById('confirm-ok-btn').onclick = () => {
-        cerrarModalConfirm();
-        if (confirmCallback) confirmCallback();
-      };
-    }
-
-    function cerrarModalConfirm() {
-      document.getElementById('modal-confirm').classList.add('hidden');
-    }
-
-    // AUTH & RBAC
-    function tienePermiso(permiso) {
-      if (!currentUser) return false;
-      if (currentUser.rol === 'ADMIN') return true;
-      return Boolean(currentUser.permisos && currentUser.permisos[permiso]);
-    }
-
-    function iniciarSesion(e) {
-      e.preventDefault();
-      const usr = document.getElementById('loginUsuario').value.trim().toLowerCase();
-      const pass = document.getElementById('loginPassword').value;
-      const errEl = document.getElementById('loginError');
-
-      const encontrado = (state.usuarios || []).find(
-        u => u.usuario.toLowerCase() === usr && u.password === pass
-      );
-
-      if (!encontrado) {
-        errEl.textContent = 'Usuario o contraseña incorrectos.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      errEl.classList.add('hidden');
-      currentUser = encontrado;
-      localStorage.setItem(SESSION_KEY, encontrado.id);
-      aplicarSesionUI();
-    }
-
-    function cerrarSesion() {
-      currentUser = null;
-      localStorage.removeItem(SESSION_KEY);
-      document.getElementById('app-shell').classList.add('hidden');
-      document.getElementById('view-login').classList.remove('hidden');
-      document.getElementById('loginPassword').value = '';
-    }
-
-    function aplicarSesionUI() {
-      document.getElementById('view-login').classList.add('hidden');
-      document.getElementById('app-shell').classList.remove('hidden');
-      document.getElementById('headerUsuarioInfo').textContent = `${currentUser.nombre} • ${currentUser.rol}`;
-
-      document.getElementById('btnCtaRegistrar').classList.toggle('hidden', !tienePermiso('crear_viajes'));
-      document.getElementById('nav-form').classList.toggle('hidden', !tienePermiso('crear_viajes'));
-      document.getElementById('nav-exportar').classList.toggle('hidden', !tienePermiso('exportar_excel'));
-
-      const puedeCatalogos = currentUser.rol === 'ADMIN' && tienePermiso('ver_catalogos');
-      document.getElementById('nav-catalogos').classList.toggle('hidden', !puedeCatalogos);
-
-      poblarSelectsBase();
-      irAVista('inicio');
-    }
-
-    function abrirFormularioNuevo() {
-      if (!tienePermiso('crear_viajes')) {
-        showToast('No tienes permiso para crear viajes.', 'warning');
-        return;
-      }
-      openFormViaje();
-    }
-
-    function obtenerViajesVisibles() {
-      if (tienePermiso('ver_todos_los_viajes')) return state.viajes;
-      if (currentUser && currentUser.conductorId) {
-        return state.viajes.filter(v => v.conductorId === currentUser.conductorId);
-      }
-      return [];
-    }
-
-    function irAVista(vista) {
-      if (vista === 'catalogos' && (currentUser.rol !== 'ADMIN' || !tienePermiso('ver_catalogos'))) {
-        showToast('Acceso denegado: Catálogos es exclusivo del Administrador.', 'error');
-        return;
-      }
-      if (vista === 'form' && !tienePermiso('crear_viajes') && !document.getElementById('f-id').value) {
-        showToast('No tienes permiso para crear viajes.', 'warning');
-        return;
-      }
-      if (vista === 'exportar' && !tienePermiso('exportar_excel')) {
-        showToast('No tienes permiso para exportar Excel.', 'warning');
-        return;
-      }
-
-      ['inicio', 'form', 'ver', 'catalogos', 'exportar'].forEach(v => {
-        const el = document.getElementById('view-' + v);
-        if (el) el.classList.toggle('hidden', v !== vista);
-      });
-
-      ['inicio', 'form', 'catalogos', 'exportar'].forEach(n => {
-        const btn = document.getElementById('nav-' + n);
-        if (!btn) return;
-        const activo = (n === vista) || (vista === 'ver' && n === 'inicio');
-        btn.className = btn.className.replace(/text-amber-600 font-bold|text-slate-500 font-medium/g, '').trim() +
-          (activo ? ' text-amber-600 font-bold' : ' text-slate-500 font-medium');
-      });
-
-      if (vista === 'inicio') renderInicio();
-      if (vista === 'catalogos') renderCatalogos();
-      if (vista === 'exportar') renderExportar();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    // VISTA 1: INICIO
-    function renderInicio() {
-      const lista = document.getElementById('listaViajes');
-      const countEl = document.getElementById('statViajesCount');
-      const totalEl = document.getElementById('statTotalGastos');
-      const viajesVisibles = obtenerViajesVisibles();
-
-      let sumaGastosPeriodo = 0;
-      countEl.textContent = viajesVisibles.length;
-
-      if (viajesVisibles.length === 0) {
-        totalEl.textContent = '$ 0';
-        lista.innerHTML = `
-          <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 space-y-2">
-            <p class="text-sm font-bold text-slate-700">No hay viajes registrados en este periodo</p>
-            <p class="text-xs text-slate-500">${tienePermiso('crear_viajes') ? 'Presiona "Registrar viaje" para iniciar.' : 'Consulta con el administrador si necesitas permisos.'}</p>
-          </div>`;
-        return;
-      }
-
-      const puedeEditar = tienePermiso('editar_viajes');
-      const puedeEliminar = tienePermiso('eliminar_viajes');
-
-      lista.innerHTML = viajesVisibles.map(v => {
-        const tot = calcularTotalesViaje(v);
-        sumaGastosPeriodo += tot.totalGastos;
-        return `
-          <article class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:border-blue-300 transition space-y-3">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-400 text-[11px] font-bold">Viaje ${v.numero}</span>
-                  <span class="text-xs font-semibold text-slate-500">${fmtFechaCorta(v.fecha)}</span>
-                </div>
-                <h3 class="text-sm font-extrabold text-slate-900 mt-1.5">
-                  ${v.origen} <i class="fa-solid fa-arrow-right text-amber-600 text-[11px] mx-1"></i> ${v.destino}
-                </h3>
-                <p class="text-xs text-slate-500 mt-0.5">
-                  <i class="fa-solid fa-truck-front mr-1"></i><strong class="text-slate-700">${v.placaSnapshot}</strong>
-                  <span class="mx-1.5">•</span>
-                  ${v.conductorNombre}
-                </p>
-              </div>
-              <div class="text-right">
-                <p class="text-[10px] font-semibold text-slate-400 uppercase">Total gastos</p>
-                <p class="text-sm font-extrabold text-slate-900">$ ${fmtCOP(tot.totalGastos)}</p>
-              </div>
-            </div>
-            <div class="grid ${puedeEditar && puedeEliminar ? 'grid-cols-3' : (puedeEditar || puedeEliminar ? 'grid-cols-2' : 'grid-cols-1')} gap-2 pt-2 border-t border-slate-100">
-              <button onclick="verViaje('${v.id}')" class="py-1.5 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold flex items-center justify-center gap-1">
-                <i class="fa-solid fa-file-invoice"></i> Ver
-              </button>
-              ${puedeEditar ? `<button onclick="openFormViaje('${v.id}')" class="py-1.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1">
-                <i class="fa-solid fa-pen"></i> Editar
-              </button>` : ''}
-              ${puedeEliminar ? `<button onclick="confirmarEliminarViaje('${v.id}', '${v.numero}')" class="py-1.5 px-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center justify-center gap-1">
-                <i class="fa-solid fa-trash"></i> Eliminar
-              </button>` : ''}
-            </div>
-          </article>
-        `;
-      }).join('');
-
-      totalEl.textContent = `$ ${fmtCOP(sumaGastosPeriodo)}`;
-    }
-
-    function confirmarEliminarViaje(id, num) {
-      if (!tienePermiso('eliminar_viajes')) {
-        showToast('No tienes permiso para eliminar viajes.', 'warning');
-        return;
-      }
-      openConfirm(
-        `Eliminar Viaje ${num}`,
-        'Esta acción eliminará el viaje y sus gastos del almacenamiento local.',
-        () => {
-          state.viajes = state.viajes.filter(v => v.id !== id);
-          saveState();
-          renderInicio();
-          showToast(`Viaje ${num} eliminado.`);
-        }
-      );
-    }
-
-    // VISTA 2: FORMULARIO
-    function poblarSelectsBase() {
-      document.getElementById('ciudades-colombia').innerHTML = CIUDADES_COLOMBIA.map(c => `<option value="${c}"></option>`).join('');
-      document.getElementById('f-conductor').innerHTML = state.conductores.map(c =>
-        `<option value="${c.id}" data-placa="${c.placa}">${c.nombre} (${c.placa})</option>`
-      ).join('');
-      document.getElementById('terceros-list').innerHTML = state.terceros.map(t =>
-        `<option value="${t.nit} - ${t.nombre}"></option>`
-      ).join('');
-    }
-
-    function onConductorChange() {
-      const sel = document.getElementById('f-conductor');
-      const opt = sel.options[sel.selectedIndex];
-      if (opt) document.getElementById('f-placa').value = opt.dataset.placa || '';
-    }
-
-    function openFormViaje(viajeId = null) {
-      poblarSelectsBase();
-      document.getElementById('form-viaje').reset();
-      document.getElementById('remisiones-container').innerHTML = '';
-      document.getElementById('anticipos-container').innerHTML = '';
-      document.getElementById('combustible-container').innerHTML = '';
-      limpiarEmpresaSeleccionada();
-      formGastosTemp = [];
-      formFotoBase64 = '';
-      document.getElementById('g-foto-preview').classList.add('hidden');
-      setTipoFactura(true);
-      onConceptoGastoChange();
-
-      if (viajeId) {
-        if (!tienePermiso('editar_viajes')) {
-          showToast('No tienes permiso para editar viajes.', 'warning');
-          return;
-        }
-        const v = state.viajes.find(item => item.id === viajeId);
-        if (!v) return;
-        document.getElementById('form-title').textContent = `Editar Viaje ${v.numero}`;
-        document.getElementById('f-id').value = v.id;
-        document.getElementById('f-fecha').value = v.fecha;
-        document.getElementById('f-numero').value = v.numero;
-        document.getElementById('f-conductor').value = v.conductorId;
-        document.getElementById('f-placa').value = v.placaSnapshot;
-        document.getElementById('f-origen').value = v.origen;
-        document.getElementById('f-destino').value = v.destino;
-        document.getElementById('f-valor-viaje').value = v.valorViaje || '';
-        document.getElementById('f-toneladas').value = v.toneladas || '';
-        if (v.empresaNombre) seleccionarEmpresa(v.empresaNit || '', v.empresaNombre);
-        (v.remisiones || []).forEach(r => agregarFilaRemision(r));
-        (v.anticipos || []).forEach(a => agregarFilaAnticipo(a.fecha, a.valor));
-        (v.combustible || []).forEach(c => agregarFilaCombustible(c.galones, c.valor));
-        formGastosTemp = JSON.parse(JSON.stringify(v.gastos || []));
-      } else {
-        document.getElementById('form-title').textContent = 'Registrar Viaje';
-        document.getElementById('f-id').value = '';
-        document.getElementById('f-fecha').value = new Date().toISOString().split('T')[0];
-        document.getElementById('f-numero').value = String(state.viajes.length + 1);
-        if (currentUser && currentUser.conductorId) {
-          document.getElementById('f-conductor').value = currentUser.conductorId;
-        }
-        onConductorChange();
-        agregarFilaRemision('');
-        agregarFilaAnticipo(new Date().toISOString().split('T')[0], '');
-        agregarFilaCombustible('', '');
-      }
-
-      renderGastosTemp();
-      recalcularResumenForm();
-      irAVista('form');
-    }
-
-    function buscarEmpresaEnForm() {
-      const q = document.getElementById('f-empresa-search').value.trim().toLowerCase();
-      const resBox = document.getElementById('empresa-results');
-      const notFound = document.getElementById('empresa-not-found');
-      if (!q) {
-        resBox.classList.add('hidden');
-        notFound.classList.add('hidden');
-        return;
-      }
-      const matches = state.empresas.filter(e =>
-        e.nombre.toLowerCase().includes(q) || e.nit.toLowerCase().includes(q)
-      );
-      if (matches.length === 0) {
-        resBox.classList.add('hidden');
-        notFound.classList.remove('hidden');
-      } else {
-        notFound.classList.add('hidden');
-        resBox.innerHTML = matches.map(e => `
-          <button type="button" onclick="seleccionarEmpresa('${e.nit}', '${e.nombre.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-xs hover:bg-blue-50 flex justify-between">
-            <span class="font-bold text-slate-800">${e.nombre}</span>
-            <span class="text-slate-500">NIT: ${e.nit}</span>
-          </button>
-        `).join('');
-        resBox.classList.remove('hidden');
+      if (typeof window.syncToCloud === 'function') {
+        window.syncToCloud(state);
       }
     }
 
@@ -1195,21 +855,47 @@
     function agregarFilaAnticipo(fecha = '', valor = '') {
       const div = document.createElement('div');
       div.className = 'grid grid-cols-12 gap-2 items-center';
+      const valFmt = valor ? '$' + fmtCOP(valor) : '';
       div.innerHTML = `
         <input type="date" class="f-anticipo-fecha col-span-5 rounded-xl border border-slate-300 px-2.5 py-2 text-xs" value="${fecha}" />
-        <input type="number" min="0" step="any" oninput="recalcularResumenForm()" class="f-anticipo-valor col-span-6 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" placeholder="$ Valor" value="${valor}" />
+        <input type="text" inputmode="numeric" oninput="formatearInputMoneda(this); recalcularResumenForm();" class="f-anticipo-valor col-span-6 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" placeholder="$0" value="${valFmt}" />
         <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="col-span-1 text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
       `;
       document.getElementById('anticipos-container').appendChild(div);
     }
 
-    function agregarFilaCombustible(galones = '', valor = '') {
+    function previewFotoCombustible(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const row = input.closest('.f-comb-row');
+        row.dataset.foto = e.target.result;
+        const img = row.querySelector('.f-comb-preview');
+        img.src = e.target.result;
+        img.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function agregarFilaCombustible(galones = '', valor = '', foto = '') {
       const div = document.createElement('div');
-      div.className = 'grid grid-cols-12 gap-2 items-center';
+      div.className = 'f-comb-row bg-slate-50 p-2 rounded-xl border border-slate-200 space-y-2';
+      div.dataset.foto = foto || '';
+      const valFmt = valor ? '$' + fmtCOP(valor) : '';
       div.innerHTML = `
-        <input type="number" min="0" step="any" class="f-comb-gal col-span-5 rounded-xl border border-slate-300 px-2.5 py-2 text-xs" placeholder="Galones" value="${galones}" />
-        <input type="number" min="0" step="any" oninput="recalcularResumenForm()" class="f-comb-val col-span-6 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" placeholder="$ Valor" value="${valor}" />
-        <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="col-span-1 text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
+        <div class="grid grid-cols-12 gap-2 items-center">
+          <input type="number" min="0" step="any" class="f-comb-gal col-span-5 rounded-xl border border-slate-300 px-2.5 py-2 text-xs bg-white" placeholder="Galones" value="${galones}" />
+          <input type="text" inputmode="numeric" oninput="formatearInputMoneda(this); recalcularResumenForm();" class="f-comb-val col-span-6 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold bg-white" placeholder="$0" value="${valFmt}" />
+          <button type="button" onclick="this.closest('.f-comb-row').remove(); recalcularResumenForm();" class="col-span-1 text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="cursor-pointer text-[11px] font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-lg flex items-center gap-1">
+            <i class="fa-solid fa-camera"></i> Foto recibo
+            <input type="file" accept="image/*" capture="environment" onchange="previewFotoCombustible(this)" class="hidden" />
+          </label>
+          <img class="f-comb-preview ${foto ? '' : 'hidden'} w-9 h-9 object-cover rounded-lg border border-slate-300" src="${foto || ''}" alt="Combustible" />
+        </div>
       `;
       document.getElementById('combustible-container').appendChild(div);
     }
@@ -1243,14 +929,13 @@
     }
 
     function onConceptoGastoChange() {
-      const c = document.getElementById('g-concepto').value;
-      document.getElementById('g-peajes-wrapper').classList.toggle('hidden', c !== 'Peaje');
+      // Sin aviso visual; los peajes se siguen contabilizando individualmente como 1 unidad.
     }
 
     function recalcularTotalGasto() {
-      const sub = Number(document.getElementById('g-subtotal').value) || 0;
-      const iva = Number(document.getElementById('g-iva').value) || 0;
-      if (sub > 0 || iva > 0) document.getElementById('g-total').value = sub + iva;
+      const sub = parseCOP(document.getElementById('g-subtotal').value);
+      const iva = parseCOP(document.getElementById('g-iva').value);
+      if (sub > 0 || iva > 0) document.getElementById('g-total').value = '$' + fmtCOP(sub + iva);
     }
 
     function previewFotoGasto(event) {
@@ -1269,12 +954,12 @@
     function agregarGastoALista() {
       const numFactura = document.getElementById('g-factura').value.trim();
       const concepto = document.getElementById('g-concepto').value;
-      const cantPeajes = concepto === 'Peaje' ? (parseInt(document.getElementById('g-cantidad-peajes').value) || 1) : 0;
+      const cantPeajes = concepto === 'Peaje' ? 1 : 0;
       const descripcion = document.getElementById('g-descripcion').value.trim();
       const terceroRaw = document.getElementById('g-tercero').value.trim();
-      const subtotal = Number(document.getElementById('g-subtotal').value) || 0;
-      const iva = Number(document.getElementById('g-iva').value) || 0;
-      const total = Number(document.getElementById('g-total').value) || 0;
+      const subtotal = parseCOP(document.getElementById('g-subtotal').value);
+      const iva = parseCOP(document.getElementById('g-iva').value);
+      const total = parseCOP(document.getElementById('g-total').value);
 
       if (formConFactura && !numFactura) {
         showToast('El N° de factura es obligatorio.', 'warning');
@@ -1314,7 +999,7 @@
 
       document.getElementById('g-descripcion').value = '';
       document.getElementById('g-subtotal').value = '';
-      document.getElementById('g-iva').value = '0';
+      document.getElementById('g-iva').value = '$0';
       document.getElementById('g-total').value = '';
       if (formConFactura) document.getElementById('g-factura').value = '';
       formFotoBase64 = '';
@@ -1360,8 +1045,8 @@
     }
 
     function recalcularResumenForm() {
-      const antic = Array.from(document.querySelectorAll('.f-anticipo-valor')).reduce((a, el) => a + (Number(el.value) || 0), 0);
-      const comb = Array.from(document.querySelectorAll('.f-comb-val')).reduce((a, el) => a + (Number(el.value) || 0), 0);
+      const antic = Array.from(document.querySelectorAll('.f-anticipo-valor')).reduce((a, el) => a + parseCOP(el.value), 0);
+      const comb = Array.from(document.querySelectorAll('.f-comb-val')).reduce((a, el) => a + parseCOP(el.value), 0);
       const otros = formGastosTemp.reduce((a, g) => a + (Number(g.total) || 0), 0);
       const totG = comb + otros;
       const saldo = antic - totG;
@@ -1393,7 +1078,7 @@
       const destino = document.getElementById('f-destino').value.trim();
       const empresaNit = document.getElementById('f-empresa-nit').value.trim();
       const empresaNombre = document.getElementById('f-empresa-nombre').value.trim() || document.getElementById('f-empresa-search').value.trim();
-      const valorViaje = document.getElementById('f-valor-viaje').value;
+      const valorViaje = parseCOP(document.getElementById('f-valor-viaje').value) || '';
       const toneladas = document.getElementById('f-toneladas').value.trim();
 
       if (!fecha || !numero || !placaSnapshot || !origen || !destino || !empresaNombre) {
@@ -1406,16 +1091,16 @@
       const aFechas = document.querySelectorAll('.f-anticipo-fecha');
       const aVals = document.querySelectorAll('.f-anticipo-valor');
       aFechas.forEach((f, i) => {
-        const val = Number(aVals[i].value) || 0;
+        const val = parseCOP(aVals[i].value);
         if (val > 0) anticipos.push({ fecha: f.value, valor: val });
       });
 
       const combustible = [];
-      const cGals = document.querySelectorAll('.f-comb-gal');
-      const cVals = document.querySelectorAll('.f-comb-val');
-      cGals.forEach((g, i) => {
-        const val = Number(cVals[i].value) || 0;
-        if (val > 0) combustible.push({ galones: Number(g.value) || 0, valor: val });
+      document.querySelectorAll('.f-comb-row').forEach(row => {
+        const gal = Number(row.querySelector('.f-comb-gal').value) || 0;
+        const val = parseCOP(row.querySelector('.f-comb-val').value);
+        const foto = row.dataset.foto || '';
+        if (val > 0) combustible.push({ galones: gal, valor: val, foto });
       });
 
       const viajeObj = {
@@ -1437,16 +1122,24 @@
         gastos: formGastosTemp
       };
 
-      if (idExistente) {
-        const idx = state.viajes.findIndex(v => v.id === idExistente);
-        if (idx !== -1) state.viajes[idx] = viajeObj;
-      } else {
-        state.viajes.unshift(viajeObj);
-      }
-
-      saveState();
-      showToast(`Viaje ${numero} guardado localmente.`);
-      irAVista('inicio');
+      const tot = calcularTotalesViaje(viajeObj);
+      openConfirm(
+        `Verificar Viaje ${numero}`,
+        `Ruta: ${origen} → ${destino} | Placa: ${placaSnapshot} | Anticipos: $${fmtCOP(tot.totalAnticipos)} | Gastos: $${fmtCOP(tot.totalGastos)}. ¿Confirmas que la información es correcta?`,
+        () => {
+          if (idExistente) {
+            const idx = state.viajes.findIndex(v => v.id === idExistente);
+            if (idx !== -1) state.viajes[idx] = viajeObj;
+          } else {
+            state.viajes.unshift(viajeObj);
+          }
+          saveState();
+          showToast(`Viaje ${numero} guardado localmente.`);
+          irAVista('inicio');
+        }
+      );
+      document.getElementById('confirm-ok-btn').textContent = 'Sí, guardar';
+      document.getElementById('confirm-ok-btn').className = 'px-4 py-2 rounded-xl text-xs font-bold text-slate-950 bg-amber-500 hover:bg-amber-600';
     }
 
     // VISTA 3: VER VIAJE
@@ -1598,10 +1291,16 @@
             <input type="text" id="cat-c-placa" placeholder="Placa (Ej: SON534)" class="rounded-xl border border-slate-300 px-3 py-2 text-xs uppercase font-semibold" />
             <button type="button" onclick="agregarConductor()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
           </div>`;
-        listaCont.innerHTML = state.conductores.map(c => `
-          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs">
-            <span class="font-bold text-slate-800">${c.nombre}</span>
-            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-extrabold text-slate-700">${c.placa}</span>
+        listaCont.innerHTML = state.conductores.map((c, idx) => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-slate-800 truncate">${c.nombre}</p>
+              <span class="inline-block mt-0.5 px-2 py-0.5 rounded bg-slate-100 font-extrabold text-slate-700 text-[11px]">${c.placa}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="editarConductor(${idx})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="eliminarConductor(${idx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
+            </div>
           </div>`).join('');
       } else if (tabCatalogoActual === 'empresas') {
         formCont.innerHTML = `
@@ -1610,10 +1309,16 @@
             <input type="text" id="cat-e-nombre" placeholder="Razón social" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
             <button type="button" onclick="agregarEmpresaCatalogo()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
           </div>`;
-        listaCont.innerHTML = state.empresas.map(e => `
-          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs">
-            <span class="font-bold text-slate-800">${e.nombre}</span>
-            <span class="text-slate-500">NIT: ${e.nit}</span>
+        listaCont.innerHTML = state.empresas.map((e, idx) => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-slate-800 truncate">${e.nombre}</p>
+              <span class="text-slate-500 text-[11px]">NIT: ${e.nit}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="editarEmpresaCatalogo(${idx})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="eliminarEmpresaCatalogo(${idx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
+            </div>
           </div>`).join('');
       } else {
         formCont.innerHTML = `
@@ -1622,12 +1327,78 @@
             <input type="text" id="cat-t-nombre" placeholder="Nombre tercero" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
             <button type="button" onclick="agregarTerceroCatalogo()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
           </div>`;
-        listaCont.innerHTML = state.terceros.map(t => `
-          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs">
-            <span class="font-bold text-slate-800">${t.nombre}</span>
-            <span class="text-slate-500">NIT: ${t.nit}</span>
+        listaCont.innerHTML = state.terceros.map((t, idx) => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-slate-800 truncate">${t.nombre}</p>
+              <span class="text-slate-500 text-[11px]">NIT: ${t.nit}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="editarTerceroCatalogo(${idx})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="eliminarTerceroCatalogo(${idx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
+            </div>
           </div>`).join('');
       }
+    }
+
+    function editarConductor(idx) {
+      const c = state.conductores[idx];
+      if (!c) return;
+      document.getElementById('cat-c-nombre').value = c.nombre;
+      document.getElementById('cat-c-placa').value = c.placa;
+      state.conductores.splice(idx, 1);
+      saveState();
+      renderCatalogos();
+      showToast('Edita los datos y presiona "+ Agregar" para guardar.', 'warning');
+    }
+
+    function eliminarConductor(idx) {
+      openConfirm('Eliminar conductor', '¿Seguro que deseas eliminar este conductor del catálogo?', () => {
+        state.conductores.splice(idx, 1);
+        saveState();
+        renderCatalogos();
+        showToast('Conductor eliminado.');
+      });
+    }
+
+    function editarEmpresaCatalogo(idx) {
+      const e = state.empresas[idx];
+      if (!e) return;
+      document.getElementById('cat-e-nit').value = e.nit;
+      document.getElementById('cat-e-nombre').value = e.nombre;
+      state.empresas.splice(idx, 1);
+      saveState();
+      renderCatalogos();
+      showToast('Edita los datos y presiona "+ Agregar" para guardar.', 'warning');
+    }
+
+    function eliminarEmpresaCatalogo(idx) {
+      openConfirm('Eliminar empresa', '¿Seguro que deseas eliminar esta empresa del catálogo?', () => {
+        state.empresas.splice(idx, 1);
+        saveState();
+        renderCatalogos();
+        showToast('Empresa eliminada.');
+      });
+    }
+
+    function editarTerceroCatalogo(idx) {
+      const t = state.terceros[idx];
+      if (!t) return;
+      document.getElementById('cat-t-nit').value = t.nit;
+      document.getElementById('cat-t-nombre').value = t.nombre;
+      state.terceros.splice(idx, 1);
+      saveState();
+      renderCatalogos();
+      showToast('Edita los datos y presiona "+ Agregar" para guardar.', 'warning');
+    }
+
+    function eliminarTerceroCatalogo(idx) {
+      openConfirm('Eliminar tercero', '¿Seguro que deseas eliminar este tercero del catálogo?', () => {
+        state.terceros.splice(idx, 1);
+        saveState();
+        renderCatalogos();
+        showToast('Tercero eliminado.');
+      });
     }
 
     function guardarNuevoUsuario() {
@@ -1712,31 +1483,58 @@
           const data = new Uint8Array(e.target.result);
           const wb = XLSX.read(data, { type: 'array' });
           const sheet = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(sheet);
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
           let agregados = 0;
+
+          const normKey = k => String(k || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+          const getField = (row, aliases) => {
+            const keys = Object.keys(row);
+            for (const alias of aliases) {
+              const found = keys.find(k => normKey(k) === alias || normKey(k).includes(alias));
+              if (found && String(row[found]).trim() !== '') {
+                return String(row[found]).trim();
+              }
+            }
+            return '';
+          };
+
           rows.forEach(r => {
-            const nit = String(r.NIT || r.nit || '').trim();
-            const nombre = String(r.Nombre || r.nombre || r.Razon || '').trim();
-            const placa = String(r.Placa || r.placa || '').trim().toUpperCase();
+            const nit = getField(r, ['nit', 'identificacion', 'documento', 'cedula', 'numero de identificacion', 'id tercero']);
+            const nombre = getField(r, ['razon social', 'nombre tercero', 'nombre completo', 'nombre', 'tercero', 'empresa', 'razon']);
+            const placa = getField(r, ['placa', 'vehiculo']).toUpperCase();
+
             if (tabCatalogoActual === 'conductores' && nombre && placa) {
-              state.conductores.push({ id: 'c-' + Date.now() + '-' + agregados, nombre, placa });
-              agregados++;
+              if (!state.conductores.some(c => c.nombre.toLowerCase() === nombre.toLowerCase() && c.placa === placa)) {
+                state.conductores.push({ id: 'c-' + Date.now() + '-' + agregados, nombre, placa });
+                agregados++;
+              }
             } else if (tabCatalogoActual === 'empresas' && nit && nombre) {
-              state.empresas.push({ nit, nombre });
-              agregados++;
+              const existing = state.empresas.find(emp => emp.nit === nit);
+              if (existing) {
+                existing.nombre = nombre;
+              } else {
+                state.empresas.push({ nit, nombre });
+                agregados++;
+              }
             } else if (tabCatalogoActual === 'terceros' && nit && nombre) {
-              state.terceros.push({ nit, nombre });
-              agregados++;
+              const existing = state.terceros.find(ter => ter.nit === nit);
+              if (existing) {
+                existing.nombre = nombre;
+              } else {
+                state.terceros.push({ nit, nombre });
+                agregados++;
+              }
             }
           });
           saveState();
           renderCatalogos();
-          showToast(`Importados ${agregados} registros.`);
+          showToast(`Importación lista: ${agregados} nuevos registros agregados.`);
         } catch (err) {
           showToast('Error al leer el archivo.', 'error');
         }
       };
       reader.readAsArrayBuffer(file);
+      event.target.value = '';
     }
 
     // VISTA 5: EXPORTAR EXCEL (.XLSX)
@@ -1854,6 +1652,110 @@
       document.getElementById('view-login').classList.remove('hidden');
       document.getElementById('app-shell').classList.add('hidden');
     };
+  </script>
+
+  <!-- INTEGRACIÓN FIREBASE (FIRESTORE + AUTH ANÓNIMO + TIEMPO REAL) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBC8KEpL18U_n5CsSdsetrpHvNOj9gva6Y",
+      authDomain: "transportal-liquidaciones.firebaseapp.com",
+      projectId: "transportal-liquidaciones",
+      storageBucket: "transportal-liquidaciones.firebasestorage.app",
+      messagingSenderId: "506052512423",
+      appId: "1:506052512423:web:7bfd948b5a44d4ef44e982"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    const STATE_DOC_REF = doc(db, 'artifacts', 'transportal-liquidaciones', 'public', 'data', 'app_state', 'principal');
+
+    let isCloudReady = false;
+    let isApplyingRemote = false;
+
+    function updateSyncBadge(status, label) {
+      const dot = document.getElementById('sync-dot');
+      const text = document.getElementById('sync-text');
+      if (!dot || !text) return;
+      if (status === 'ok') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        text.className = 'text-[10px] font-semibold text-emerald-300 whitespace-nowrap';
+      } else if (status === 'error') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-400';
+        text.className = 'text-[10px] font-semibold text-red-300 whitespace-nowrap';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        text.className = 'text-[10px] font-semibold text-amber-300 whitespace-nowrap';
+      }
+      text.textContent = label;
+    }
+
+    window.syncToCloud = async function (currentState) {
+      if (!isCloudReady || isApplyingRemote || !auth.currentUser) return;
+      try {
+        updateSyncBadge('pending', 'Guardando...');
+        await setDoc(STATE_DOC_REF, {
+          payload: JSON.stringify(currentState),
+          updatedAt: new Date().toISOString()
+        });
+        updateSyncBadge('ok', 'Nube ✓');
+      } catch (err) {
+        console.warn('Error al sincronizar con Firestore:', err);
+        updateSyncBadge('error', 'Sin red');
+      }
+    };
+
+    async function initFirebaseSync() {
+      try {
+        await signInAnonymously(auth);
+        isCloudReady = true;
+
+        onSnapshot(
+          STATE_DOC_REF,
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              if (data && data.payload) {
+                isApplyingRemote = true;
+                try {
+                  state = JSON.parse(data.payload);
+                  localStorage.setItem(STORAGE_KEY, data.payload);
+                  if (currentUser) {
+                    const updatedUser = (state.usuarios || []).find(u => u.id === currentUser.id);
+                    if (updatedUser) currentUser = updatedUser;
+                    renderInicio();
+                    if (!document.getElementById('view-catalogos').classList.contains('hidden')) {
+                      renderCatalogos();
+                    }
+                    poblarSelectsBase();
+                  }
+                } catch (e) {
+                  console.error('Error al aplicar datos remotos:', e);
+                } finally {
+                  isApplyingRemote = false;
+                }
+              }
+              updateSyncBadge('ok', 'Nube ✓');
+            } else {
+              window.syncToCloud(state);
+            }
+          },
+          (err) => {
+            console.warn('Error en suscripción Firestore:', err);
+            updateSyncBadge('error', 'Offline');
+          }
+        );
+      } catch (err) {
+        console.warn('No se pudo autenticar en Firebase:', err);
+        updateSyncBadge('error', 'Offline');
+      }
+    }
+
+    initFirebaseSync();
   </script>
 </body>
 </html>
