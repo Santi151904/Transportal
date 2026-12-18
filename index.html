@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- Iconos FontAwesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <!-- SheetJS (Exportación a Excel .xlsx) -->
+  <!-- SheetJS (Importación de catálogos desde Excel .xlsx/.xls) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <!-- jsPDF + AutoTable (Exportación de planilla a PDF) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -101,15 +101,18 @@
     <header class="bg-slate-900 text-white px-4 pt-4 pb-3 sticky top-0 z-30 shadow-md">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-inner shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <!-- Avatar / Foto de perfil editable -->
+          <label class="relative w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-inner shrink-0 cursor-pointer overflow-hidden border border-amber-400/50" title="Cambiar foto de perfil">
+            <img id="headerAvatarImg" class="hidden w-full h-full object-cover" alt="Foto perfil" />
+            <svg id="headerAvatarFallback" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M10 17h4V5H2v12h3"/>
               <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5"/>
               <path d="M14 17h1"/>
               <circle cx="7.5" cy="17.5" r="2.5"/>
               <circle cx="17.5" cy="17.5" r="2.5"/>
             </svg>
-          </div>
+            <input type="file" accept="image/*" onchange="cambiarFotoPerfilUsuario(event)" class="hidden" />
+          </label>
           <div class="min-w-0">
             <h1 class="text-base font-extrabold tracking-tight leading-none">TRANSPORTA</h1>
             <p class="text-[11px] text-slate-300 font-medium mt-0.5 truncate" id="headerUsuarioInfo">Usuario</p>
@@ -211,7 +214,8 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Placa *</label>
-                <input type="text" id="f-placa" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase font-bold" />
+                <input type="text" id="f-placa" list="placas-vehiculos" required placeholder="Ej: SON534" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase font-bold bg-white" />
+                <datalist id="placas-vehiculos"></datalist>
               </div>
             </div>
 
@@ -222,7 +226,7 @@
                 <div id="origen-results" class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto"></div>
               </div>
               <div class="relative">
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Destino *</label>
+                <label id="f-destino-label" class="block text-xs font-semibold text-slate-600 mb-1">Destino *</label>
                 <input type="text" id="f-destino" required list="ciudades-colombia" oninput="buscarCiudadEnForm('destino')" onfocus="buscarCiudadEnForm('destino')" onblur="setTimeout(()=>document.getElementById('destino-results').classList.add('hidden'),150)" placeholder="Ciudad de destino" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
                 <div id="destino-results" class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto"></div>
               </div>
@@ -233,20 +237,21 @@
               <label class="block text-xs font-semibold text-slate-600 mb-1">Empresa *</label>
               <input type="hidden" id="f-empresa-nit" />
               <input type="hidden" id="f-empresa-nombre" />
-              <input type="text" id="f-empresa-search" oninput="buscarEmpresaEnForm()" placeholder="Buscar empresa por nombre o NIT..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              <div class="relative flex items-center">
+                <input type="text" id="f-empresa-search" oninput="buscarEmpresaEnForm()" placeholder="Buscar empresa por nombre o NIT..." class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-8 text-sm bg-white" />
+                <button type="button" id="empresa-clear-btn" onclick="limpiarEmpresaSeleccionada()" class="hidden absolute right-2.5 text-red-500 hover:text-red-700 font-bold text-xs" title="Limpiar empresa">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
               <div id="empresa-results" class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto"></div>
               <div id="empresa-not-found" class="hidden mt-1.5 flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs">
                 <span class="text-amber-800 font-medium">Empresa no encontrada</span>
                 <button type="button" onclick="abrirModalNuevaEmpresa()" class="font-bold text-blue-900 hover:underline">+ Registrar</button>
               </div>
-              <div id="empresa-selected-badge" class="hidden mt-1.5 flex items-center justify-between bg-blue-50 border border-blue-200 rounded-xl px-3 py-1.5 text-xs">
-                <span id="empresa-selected-text" class="font-bold text-blue-900 truncate"></span>
-                <button type="button" onclick="limpiarEmpresaSeleccionada()" class="text-red-500 font-bold ml-2"><i class="fa-solid fa-xmark"></i></button>
-              </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
-              <div>
+              <div id="valor-viaje-wrapper">
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Valor viaje</label>
                 <input type="text" id="f-valor-viaje" inputmode="numeric" oninput="formatearInputMoneda(this)" placeholder="$0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
               </div>
@@ -297,21 +302,23 @@
                   <button type="button" id="btn-tipo-con" onclick="setTipoFactura(true)" class="px-2.5 py-1 rounded-md bg-white text-blue-900 shadow-sm">Con factura</button>
                   <button type="button" id="btn-tipo-sin" onclick="setTipoFactura(false)" class="px-2.5 py-1 rounded-md text-slate-600">Sin factura</button>
                 </div>
-                <select id="g-concepto" onchange="onConceptoGastoChange()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold bg-white">
-                  <option value="Peaje">Peaje</option>
-                  <option value="Parqueadero">Parqueadero</option>
-                  <option value="Alimentación">Alimentación</option>
-                  <option value="Cargue/Descargue">Cargue/Descargue</option>
-                  <option value="Llantas/Taller">Llantas/Taller</option>
-                  <option value="Otro">Otro</option>
-                </select>
+                <select id="g-concepto" onchange="onConceptoGastoChange()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold bg-white"></select>
               </div>
 
               <div class="grid grid-cols-2 gap-2">
                 <input type="text" id="g-factura" placeholder="N° Factura *" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
-                <input type="text" id="g-tercero" list="terceros-list" placeholder="NIT - Tercero" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
+                <div class="relative">
+                  <input type="hidden" id="g-tercero-nit" />
+                  <input type="hidden" id="g-tercero-nombre" />
+                  <div class="relative flex items-center">
+                    <input type="text" id="g-tercero" oninput="buscarTerceroEnForm()" placeholder="Buscar tercero o NIT..." class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-7 text-xs bg-white" />
+                    <button type="button" id="tercero-clear-btn" onclick="limpiarTerceroSeleccionado()" class="hidden absolute right-2 text-red-500 hover:text-red-700 font-bold text-xs" title="Limpiar tercero">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+                  <div id="tercero-results" class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto"></div>
+                </div>
               </div>
-              <datalist id="terceros-list"></datalist>
 
               <input type="text" id="g-descripcion" placeholder="Descripción del gasto *" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
 
@@ -452,6 +459,7 @@
           <button type="button" id="catTab-conductores" onclick="cambiarTabCatalogo('conductores')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition bg-white text-slate-900 shadow-sm">Conductores</button>
           <button type="button" id="catTab-empresas" onclick="cambiarTabCatalogo('empresas')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Empresas</button>
           <button type="button" id="catTab-terceros" onclick="cambiarTabCatalogo('terceros')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Terceros</button>
+          <button type="button" id="catTab-conceptos" onclick="cambiarTabCatalogo('conceptos')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Conceptos</button>
           <button type="button" id="catTab-usuarios" onclick="cambiarTabCatalogo('usuarios')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Usuarios</button>
         </div>
 
@@ -742,7 +750,6 @@
 
       <div id="mpl-resumen" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs"></div>
 
-      <!-- CONFIGURACIÓN GLOBAL Y CUADROS DE LIQUIDACIÓN (COMO TU HOJA) -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-200 text-xs">
         <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2">
           <h4 class="text-[11px] font-extrabold uppercase text-slate-700">Parámetros globales</h4>
@@ -806,8 +813,21 @@
       'Villavicencio', 'Neiva', 'Pasto', 'Montería', 'Valledupar', 'Popayán', 'Tunja'
     ];
 
+    const CONCEPTOS_DEFAULT = [
+      'Mantenimiento', 'Compra', 'Peaje', 'Cargue y descargue', 'Llantas', 'Parqueadero', 'Hotel'
+    ];
+
+    function obtenerConceptos() {
+      if (!Array.isArray(state.conceptos) || state.conceptos.length === 0) {
+        state.conceptos = [...CONCEPTOS_DEFAULT];
+      }
+      return state.conceptos;
+    }
+
     function crearEstadoInicial() {
       return {
+        conceptos: [...CONCEPTOS_DEFAULT],
+        plantas: [],
         usuarios: [
           {
             id: 'u-admin',
@@ -816,6 +836,7 @@
             password: 'admin123',
             rol: 'ADMIN',
             conductorId: null,
+            fotoPerfil: '',
             permisos: {
               ver_todos_los_viajes: true,
               crear_viajes: true,
@@ -832,6 +853,7 @@
             password: '1234',
             rol: 'CONDUCTOR',
             conductorId: 'c1',
+            fotoPerfil: '',
             permisos: {
               ver_todos_los_viajes: false,
               crear_viajes: true,
@@ -843,9 +865,9 @@
           }
         ],
         conductores: [
-          { id: 'c1', nombre: 'Stevens Arias', placa: 'SON534' },
-          { id: 'c2', nombre: 'Juan Pérez', placa: 'WKL821' },
-          { id: 'c3', nombre: 'Carlos Gómez', placa: 'TRN409' }
+          { id: 'c1', nombre: 'Stevens Arias', placa: 'SON534', transportaAgua: false },
+          { id: 'c2', nombre: 'Juan Pérez', placa: 'WKL821', transportaAgua: false },
+          { id: 'c3', nombre: 'Carlos Gómez', placa: 'TRN409', transportaAgua: true }
         ],
         empresas: [
           { nit: '900123456', nombre: 'Arquiblock S.A.S.' }
@@ -898,20 +920,6 @@
                 subtotal: 45000,
                 iva: 0,
                 total: 45000,
-                foto: ''
-              },
-              {
-                id: 'g-3',
-                conFactura: false,
-                numFactura: '0',
-                concepto: 'Alimentación',
-                cantidadPeajes: 0,
-                descripcion: 'Alimentación viaje',
-                terceroNit: '222222222',
-                terceroNombre: 'Cuantías Menores / Sin Factura',
-                subtotal: 35000,
-                iva: 0,
-                total: 35000,
                 foto: ''
               }
             ]
@@ -1014,9 +1022,7 @@
       el.className = `${styles} text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg text-center pointer-events-auto`;
       el.textContent = msg;
       cont.appendChild(el);
-      setTimeout(() => {
-        el.remove();
-      }, 3200);
+      setTimeout(() => el.remove(), 3200);
     }
 
     function openConfirm(title, msg, onOk) {
@@ -1048,12 +1054,8 @@
     function obtenerViajesVisibles() {
       const todos = state.viajes || [];
       if (!currentUser) return [];
-      if (currentUser.rol === 'ADMIN' || tienePermiso('ver_todos_los_viajes')) {
-        return todos;
-      }
-      if (currentUser.conductorId) {
-        return todos.filter(v => v.conductorId === currentUser.conductorId);
-      }
+      if (currentUser.rol === 'ADMIN' || tienePermiso('ver_todos_los_viajes')) return todos;
+      if (currentUser.conductorId) return todos.filter(v => v.conductorId === currentUser.conductorId);
       return todos;
     }
 
@@ -1063,9 +1065,7 @@
       const peajes = (v.gastos || []).filter(g => g.concepto === 'Peaje');
       const cantPeajes = peajes.reduce((a, g) => a + (Number(g.cantidadPeajes) || 1), 0);
       const totalPeajes = peajes.reduce((a, g) => a + (Number(g.total) || 0), 0);
-      const totalOtros = (v.gastos || [])
-        .filter(g => g.concepto !== 'Peaje')
-        .reduce((a, g) => a + (Number(g.total) || 0), 0);
+      const totalOtros = (v.gastos || []).filter(g => g.concepto !== 'Peaje').reduce((a, g) => a + (Number(g.total) || 0), 0);
       const totalGastos = totalCombustible + totalPeajes + totalOtros;
       const saldoNeto = totalAnticipos - totalGastos;
       return { totalAnticipos, totalCombustible, cantPeajes, totalPeajes, totalOtros, totalGastos, saldoNeto };
@@ -1076,19 +1076,15 @@
       const usr = document.getElementById('loginUsuario').value.trim().toLowerCase();
       const pwd = document.getElementById('loginPassword').value.trim();
       const errEl = document.getElementById('loginError');
-
       const found = (state.usuarios || []).find(
         u => String(u.usuario || '').trim().toLowerCase() === usr && String(u.password || '').trim() === pwd
       );
-
       if (!found) {
         errEl.textContent = 'Usuario o contraseña incorrectos.';
         errEl.classList.remove('hidden');
         return;
       }
-
       errEl.classList.add('hidden');
-      localStorage.removeItem(SESSION_KEY);
       currentUser = found;
       localStorage.setItem(SESSION_KEY, found.id);
       aplicarSesionUI();
@@ -1102,22 +1098,49 @@
       document.getElementById('loginPassword').value = '';
     }
 
+    function actualizarAvatarHeader() {
+      const img = document.getElementById('headerAvatarImg');
+      const fallback = document.getElementById('headerAvatarFallback');
+      if (!img || !fallback) return;
+      if (currentUser && currentUser.fotoPerfil) {
+        img.src = currentUser.fotoPerfil;
+        img.classList.remove('hidden');
+        fallback.classList.add('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        fallback.classList.remove('hidden');
+      }
+    }
+
+    function cambiarFotoPerfilUsuario(event) {
+      const file = event.target.files[0];
+      if (!file || !currentUser) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const foto = e.target.result;
+        currentUser.fotoPerfil = foto;
+        const u = (state.usuarios || []).find(x => x.id === currentUser.id);
+        if (u) u.fotoPerfil = foto;
+        saveState();
+        actualizarAvatarHeader();
+        showToast('Foto de perfil actualizada.');
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
     function aplicarSesionUI() {
       if (!currentUser) return;
       document.getElementById('view-login').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
       document.getElementById('headerUsuarioInfo').textContent = `${currentUser.nombre} • ${currentUser.rol}`;
+      actualizarAvatarHeader();
 
-      const puedeCatalogos = currentUser.rol === 'ADMIN';
       const navCat = document.getElementById('nav-catalogos');
-      if (navCat) navCat.classList.toggle('hidden', !puedeCatalogos);
-
+      if (navCat) navCat.classList.toggle('hidden', currentUser.rol !== 'ADMIN');
       const navLiq = document.getElementById('nav-liquidado');
       if (navLiq) navLiq.classList.toggle('hidden', currentUser.rol !== 'CONDUCTOR');
-
-      const navForm = document.getElementById('nav-form');
-      if (navForm) navForm.classList.toggle('hidden', !tienePermiso('crear_viajes'));
-
       const btnCta = document.getElementById('btnCtaRegistrar');
       if (btnCta) btnCta.classList.toggle('hidden', !tienePermiso('crear_viajes'));
 
@@ -1131,8 +1154,7 @@
         showToast('Acceso solo para administrador.', 'warning');
         view = 'inicio';
       }
-
-      ['inicio', 'form', 'ver', 'catalogos', 'exportar', 'liquidado'].forEach(v => {
+      ['inicio', 'form', 'ver', 'catalogos', 'liquidado'].forEach(v => {
         const el = document.getElementById('view-' + v);
         if (el) el.classList.toggle('hidden', v !== view);
         const navBtn = document.getElementById('nav-' + v);
@@ -1140,18 +1162,10 @@
           navBtn.className = v === view
             ? 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-amber-600 font-bold transition'
             : 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition';
-          if (v === 'catalogos' && currentUser?.rol !== 'ADMIN') {
-            navBtn.classList.add('hidden');
-          }
-          if (v === 'liquidado' && currentUser?.rol !== 'CONDUCTOR') {
-            navBtn.classList.add('hidden');
-          }
-          if (v === 'form' && !tienePermiso('crear_viajes')) {
-            navBtn.classList.add('hidden');
-          }
+          if (v === 'catalogos' && currentUser?.rol !== 'ADMIN') navBtn.classList.add('hidden');
+          if (v === 'liquidado' && currentUser?.rol !== 'CONDUCTOR') navBtn.classList.add('hidden');
         }
       });
-
       if (view === 'inicio') renderInicio();
       if (view === 'liquidado') {
         corteEnDetalleKey = null;
@@ -1194,18 +1208,16 @@
     function abrirModalLiquidarPeriodo() {
       if (!adminSelectedConductorId) return;
       const condObj = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
-      const nomEl = document.getElementById('liq-conductor-nombre');
-      if (nomEl) nomEl.textContent = condObj ? condObj.nombre : 'Conductor';
+      document.getElementById('liq-conductor-nombre').textContent = condObj ? condObj.nombre : 'Conductor';
 
-      // Poblar selector de mes únicamente con el mes actual y los meses detectados en los viajes pendientes
       const hoy = new Date();
       const selMes = document.getElementById('liq-mes');
       const opcionesSet = new Set();
       const mesActualLabel = `${MESES_ES[hoy.getMonth()]} ${hoy.getFullYear()}`;
       opcionesSet.add(mesActualLabel);
 
-      const pendientesParaMeses = (state.viajes || []).filter(v => v.conductorId === adminSelectedConductorId && !v.liquidado);
-      pendientesParaMeses.forEach(v => {
+      const pendientes = (state.viajes || []).filter(v => v.conductorId === adminSelectedConductorId && !v.liquidado);
+      pendientes.forEach(v => {
         if (v.fecha) {
           const info = obtenerClaveCorte(v.fecha);
           if (info.labelMes && info.labelMes !== 'Sin fecha') opcionesSet.add(info.labelMes);
@@ -1215,18 +1227,11 @@
       const opcionesOrdenadas = Array.from(opcionesSet).sort((a, b) => {
         const [mesA, anioA] = a.split(' ');
         const [mesB, anioB] = b.split(' ');
-        const valA = (parseInt(anioA, 10) || 0) * 12 + MESES_ES.indexOf(mesA);
-        const valB = (parseInt(anioB, 10) || 0) * 12 + MESES_ES.indexOf(mesB);
-        return valA - valB;
+        return ((parseInt(anioA, 10) || 0) * 12 + MESES_ES.indexOf(mesA)) - ((parseInt(anioB, 10) || 0) * 12 + MESES_ES.indexOf(mesB));
       });
-
       selMes.innerHTML = opcionesOrdenadas.map(m => `<option value="${m}" ${m === mesActualLabel ? 'selected' : ''}>${m}</option>`).join('');
-
-      // Sugerir Corte 1 o Corte 2 según el día actual
       document.getElementById('liq-corte').value = hoy.getDate() <= 15 ? '1' : '2';
 
-      // Listar viajes pendientes del conductor con checkboxes
-      const pendientes = (state.viajes || []).filter(v => v.conductorId === adminSelectedConductorId && !v.liquidado);
       const listEl = document.getElementById('liq-viajes-list');
       if (pendientes.length === 0) {
         listEl.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-3">No hay viajes pendientes por liquidar.</p>`;
@@ -1273,12 +1278,10 @@
       const corteMes = document.getElementById('liq-mes').value;
       const corteNum = parseInt(document.getElementById('liq-corte').value, 10) || 1;
       const selectedIds = Array.from(document.querySelectorAll('.liq-viaje-chk:checked')).map(c => c.value);
-
       if (selectedIds.length === 0) {
         showToast('Selecciona al menos un viaje para liquidar.', 'warning');
         return;
       }
-
       const hoyStr = new Date().toISOString().slice(0, 10);
       let liquidados = 0;
       (state.viajes || []).forEach(v => {
@@ -1303,10 +1306,8 @@
       const condHeader = document.getElementById('adminConductorHeader');
       const liqBar = document.getElementById('adminLiquidarBar');
 
-      // MODO ADMIN: Resumen por conductor o detalle de un conductor
       if (currentUser && currentUser.rol === 'ADMIN') {
         const todos = state.viajes || [];
-
         if (!adminSelectedConductorId) {
           condHeader.classList.add('hidden');
           liqBar.classList.add('hidden');
@@ -1347,29 +1348,16 @@
                 <i class="fa-solid fa-chevron-right text-xs text-slate-400"></i>
               </div>
               <div class="grid grid-cols-4 gap-1.5 text-center pt-2 border-t border-slate-100">
-                <div class="bg-slate-50 rounded-lg p-1.5">
-                  <p class="text-[9px] font-bold text-slate-400 uppercase">Placa</p>
-                  <p class="text-[11px] font-extrabold text-slate-800">${c.placa || '-'}</p>
-                </div>
-                <div class="bg-slate-50 rounded-lg p-1.5">
-                  <p class="text-[9px] font-bold text-slate-400 uppercase">Viajes</p>
-                  <p class="text-[11px] font-extrabold text-slate-800">${c.viajes}</p>
-                </div>
-                <div class="bg-amber-50 rounded-lg p-1.5">
-                  <p class="text-[9px] font-bold text-amber-600 uppercase">Gastos</p>
-                  <p class="text-[11px] font-extrabold text-amber-700">$${fmtCOP(c.gastos)}</p>
-                </div>
-                <div class="bg-emerald-50 rounded-lg p-1.5">
-                  <p class="text-[9px] font-bold text-emerald-600 uppercase">Anticipos</p>
-                  <p class="text-[11px] font-extrabold text-emerald-700">$${fmtCOP(c.anticipos)}</p>
-                </div>
+                <div class="bg-slate-50 rounded-lg p-1.5"><p class="text-[9px] font-bold text-slate-400 uppercase">Placa</p><p class="text-[11px] font-extrabold text-slate-800">${c.placa || '-'}</p></div>
+                <div class="bg-slate-50 rounded-lg p-1.5"><p class="text-[9px] font-bold text-slate-400 uppercase">Viajes</p><p class="text-[11px] font-extrabold text-slate-800">${c.viajes}</p></div>
+                <div class="bg-amber-50 rounded-lg p-1.5"><p class="text-[9px] font-bold text-amber-600 uppercase">Gastos</p><p class="text-[11px] font-extrabold text-amber-700">$${fmtCOP(c.gastos)}</p></div>
+                <div class="bg-emerald-50 rounded-lg p-1.5"><p class="text-[9px] font-bold text-emerald-600 uppercase">Anticipos</p><p class="text-[11px] font-extrabold text-emerald-700">$${fmtCOP(c.anticipos)}</p></div>
               </div>
             </button>
           `).join('');
           return;
         }
 
-        // Vista interna de un conductor seleccionado
         const condObj = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
         const viajesCondTodos = todos
           .filter(v => v.conductorId === adminSelectedConductorId)
@@ -1379,25 +1367,20 @@
         const viajesPendientes = viajesCondTodos.filter(v => !v.liquidado);
         const viajesLiquidados = viajesCondTodos.filter(v => v.liquidado);
 
-        // Agrupar viajes liquidados por Mes -> Corte 1 / Corte 2
         const mesesLiqMap = new Map();
         viajesLiquidados.forEach(v => {
           const info = (v.corteMes && v.corteNum)
             ? { labelMes: v.corteMes, corteNum: Number(v.corteNum) }
             : obtenerClaveCorte(v.fechaLiquidacion || v.fecha);
-          if (!mesesLiqMap.has(info.labelMes)) {
-            mesesLiqMap.set(info.labelMes, { labelMes: info.labelMes, c1: [], c2: [] });
-          }
+          if (!mesesLiqMap.has(info.labelMes)) mesesLiqMap.set(info.labelMes, { labelMes: info.labelMes, c1: [], c2: [] });
           const m = mesesLiqMap.get(info.labelMes);
-          if (info.corteNum === 1) m.c1.push(v);
-          else m.c2.push(v);
+          if (info.corteNum === 1) m.c1.push(v); else m.c2.push(v);
         });
 
         condHeader.classList.remove('hidden');
         document.getElementById('adminCondNombre').textContent = condObj ? condObj.nombre : 'Conductor';
         document.getElementById('adminCondPlaca').textContent = condObj ? `Placa: ${condObj.placa}` : '';
 
-        // Barra de navegación por Mes / Corte 1 / Corte 2
         const navLiqEl = document.getElementById('adminLiquidadosNav');
         if (navLiqEl) {
           if (mesesLiqMap.size > 0 || adminMesLiquidadoSel) {
@@ -1415,34 +1398,25 @@
               subCortesHtml = `
                 <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-emerald-100">
                   <span class="text-[11px] font-bold text-slate-600">${adminMesLiquidadoSel}:</span>
-                  <button type="button" onclick="seleccionarCorteLiquidadoAdmin(1)" ${mSel.c1.length === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${adminCorteLiquidadoSel === 1 ? 'bg-slate-900 text-amber-400 border-slate-900' : mSel.c1.length > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-50 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'}">
-                    Corte 1 (${mSel.c1.length})
-                  </button>
-                  <button type="button" onclick="seleccionarCorteLiquidadoAdmin(2)" ${mSel.c2.length === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${adminCorteLiquidadoSel === 2 ? 'bg-slate-900 text-amber-400 border-slate-900' : mSel.c2.length > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-50 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'}">
-                    Corte 2 (${mSel.c2.length})
-                  </button>
-                </div>
-              `;
+                  <button type="button" onclick="seleccionarCorteLiquidadoAdmin(1)" ${mSel.c1.length === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${adminCorteLiquidadoSel === 1 ? 'bg-slate-900 text-amber-400 border-slate-900' : mSel.c1.length > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-50 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'}">Corte 1 (${mSel.c1.length})</button>
+                  <button type="button" onclick="seleccionarCorteLiquidadoAdmin(2)" ${mSel.c2.length === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${adminCorteLiquidadoSel === 2 ? 'bg-slate-900 text-amber-400 border-slate-900' : mSel.c2.length > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-50 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'}">Corte 2 (${mSel.c2.length})</button>
+                </div>`;
             }
 
             navLiqEl.innerHTML = `
               <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm space-y-2">
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onclick="volverAPendientesAdmin()" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${!adminMesLiquidadoSel ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
-                    Pendientes (${viajesPendientes.length})
-                  </button>
+                  <button type="button" onclick="volverAPendientesAdmin()" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${!adminMesLiquidadoSel ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">Pendientes (${viajesPendientes.length})</button>
                   ${btnsMeses}
                 </div>
                 ${subCortesHtml}
-              </div>
-            `;
+              </div>`;
           } else {
             navLiqEl.classList.add('hidden');
             navLiqEl.innerHTML = '';
           }
         }
 
-        // Determinar qué viajes mostrar según la selección
         let viajesAMostrar = viajesPendientes;
         if (adminMesLiquidadoSel && mesesLiqMap.has(adminMesLiquidadoSel)) {
           const mSel = mesesLiqMap.get(adminMesLiquidadoSel);
@@ -1473,12 +1447,16 @@
 
         lista.innerHTML = viajesAMostrar.map(v => {
           const t = calcularTotalesViaje(v);
+          const remTxt = (v.remisiones && v.remisiones.length) ? `Rem: ${v.remisiones.join(', ')}` : '';
+          const manifTxt = v.manifiesto ? `Manif: ${v.manifiesto}` : '';
+          const docExtra = [remTxt, manifTxt].filter(Boolean).join(' • ');
           return `
             <div class="bg-white rounded-2xl p-4 border ${v.liquidado ? 'border-emerald-200' : 'border-slate-200'} shadow-sm space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="flex items-center flex-wrap gap-1.5">
                     <h3 class="text-sm font-extrabold text-slate-900">Viaje ${v.numero}</h3>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${v.placaSnapshot || '-'}${docExtra ? ' • ' + docExtra : ''}</span>
                     ${v.revisado ? '<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">REVISADO</span>' : ''}
                     ${v.pagado ? '<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">PAGO</span>' : ''}
                     ${v.liquidado ? '<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">LIQUIDADO</span>' : '<span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">PENDIENTE</span>'}
@@ -1491,24 +1469,13 @@
                 </div>
               </div>
               <div class="flex items-center flex-wrap gap-1.5 pt-2 border-t border-slate-100">
-                <button onclick="verViaje('${v.id}')" class="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center justify-center gap-1">
-                  <i class="fa-solid fa-eye"></i> Ver viaje
-                </button>
-                <button onclick="abrirModalRevisarViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-[11px] font-bold flex items-center gap-1">
-                  <i class="fa-solid fa-check-to-slot"></i> Revisar
-                </button>
-                <button onclick="abrirModalPagarViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[11px] font-bold flex items-center gap-1">
-                  <i class="fa-solid fa-dollar-sign"></i> Valor
-                </button>
-                <button onclick="openFormViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold flex items-center gap-1">
-                  <i class="fa-solid fa-pen"></i> Editar
-                </button>
-                <button onclick="eliminarViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold">
-                  <i class="fa-solid fa-trash"></i>
-                </button>
+                <button onclick="verViaje('${v.id}')" class="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center justify-center gap-1"><i class="fa-solid fa-eye"></i> Ver viaje</button>
+                <button onclick="abrirModalRevisarViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-[11px] font-bold flex items-center gap-1"><i class="fa-solid fa-check-to-slot"></i> Revisar</button>
+                <button onclick="abrirModalPagarViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[11px] font-bold flex items-center gap-1"><i class="fa-solid fa-dollar-sign"></i> Valor</button>
+                <button onclick="openFormViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold flex items-center gap-1"><i class="fa-solid fa-pen"></i> Editar</button>
+                <button onclick="eliminarViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold"><i class="fa-solid fa-trash"></i></button>
               </div>
-            </div>
-          `;
+            </div>`;
         }).join('');
         return;
       }
@@ -1535,13 +1502,16 @@
 
       lista.innerHTML = visibles.map(v => {
         const t = calcularTotalesViaje(v);
+        const remTxt = (v.remisiones && v.remisiones.length) ? `Rem: ${v.remisiones.join(', ')}` : '';
+        const manifTxt = v.manifiesto ? `Manif: ${v.manifiesto}` : '';
+        const docExtra = [remTxt, manifTxt].filter(Boolean).join(' • ');
         return `
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="flex items-center flex-wrap gap-1.5">
                   <h3 class="text-sm font-extrabold text-slate-900">Viaje ${v.numero}</h3>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${v.placaSnapshot}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${v.placaSnapshot}${docExtra ? ' • ' + docExtra : ''}</span>
                   ${v.pagado ? '<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">PAGO</span>' : ''}
                 </div>
                 <p class="text-xs text-slate-500 mt-0.5">${fmtFechaCorta(v.fecha)} • ${v.conductorNombre}</p>
@@ -1554,20 +1524,11 @@
               </div>
             </div>
             <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
-              <button onclick="verViaje('${v.id}')" class="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-eye"></i> Ver viaje
-              </button>
-              ${tienePermiso('editar_viajes') ? `
-                <button onclick="openFormViaje('${v.id}')" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold flex items-center gap-1">
-                  <i class="fa-solid fa-pen"></i> Editar
-                </button>` : ''}
-              ${tienePermiso('eliminar_viajes') ? `
-                <button onclick="eliminarViaje('${v.id}')" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">
-                  <i class="fa-solid fa-trash"></i>
-                </button>` : ''}
+              <button onclick="verViaje('${v.id}')" class="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5"><i class="fa-solid fa-eye"></i> Ver viaje</button>
+              ${tienePermiso('editar_viajes') ? `<button onclick="openFormViaje('${v.id}')" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-pen"></i> Editar</button>` : ''}
+              ${tienePermiso('eliminar_viajes') ? `<button onclick="eliminarViaje('${v.id}')" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>` : ''}
             </div>
-          </div>
-        `;
+          </div>`;
       }).join('');
     }
 
@@ -1578,7 +1539,6 @@
         .filter(v => v.conductorId === adminSelectedConductorId)
         .slice()
         .sort((a, b) => (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0));
-
       const filtro = document.getElementById('mpl-filtro-corte')?.value || 'PENDIENTES';
       if (filtro === 'PENDIENTES') return todos.filter(v => !v.liquidado);
       if (filtro === 'TODOS') return todos;
@@ -1598,7 +1558,6 @@
       const todosCond = (state.viajes || []).filter(v => v.conductorId === adminSelectedConductorId);
       document.getElementById('mpl-subtitulo').textContent = `Conductor: ${cond ? cond.nombre : ''} • Placa: ${cond ? cond.placa : ''}`;
 
-      // Poblar selector de Periodo / Corte sin mezclar planillas
       const selFiltro = document.getElementById('mpl-filtro-corte');
       const badgeEl = document.getElementById('mpl-corte-badge');
       const cortesSet = new Set();
@@ -1610,21 +1569,13 @@
       });
 
       const cortesArr = Array.from(cortesSet);
-      let optsHtml = '';
-      if (cortesArr.length === 0) {
-        optsHtml = `<option value="">Sin cortes liquidados</option>`;
-      } else {
-        cortesArr.forEach(key => {
-          const [mes, cNum] = key.split('|');
-          optsHtml += `<option value="${key}">Liquidado: ${mes} • Corte ${cNum}</option>`;
-        });
-      }
-      selFiltro.innerHTML = optsHtml;
+      selFiltro.innerHTML = cortesArr.length === 0
+        ? `<option value="">Sin cortes liquidados</option>`
+        : cortesArr.map(key => { const [mes, cNum] = key.split('|'); return `<option value="${key}">Liquidado: ${mes} • Corte ${cNum}</option>`; }).join('');
 
       if (adminMesLiquidadoSel && adminCorteLiquidadoSel) {
         const keySel = `${adminMesLiquidadoSel}|${adminCorteLiquidadoSel}`;
         selFiltro.value = cortesSet.has(keySel) ? keySel : (cortesArr[0] || '');
-        // Ocultar desplegable y mostrar directamente el nombre del corte seleccionado
         selFiltro.classList.add('hidden');
         badgeEl.textContent = `${adminMesLiquidadoSel} • Corte ${adminCorteLiquidadoSel}`;
         badgeEl.classList.remove('hidden');
@@ -1633,7 +1584,6 @@
         selFiltro.classList.remove('hidden');
         badgeEl.classList.add('hidden');
       }
-
       renderPlanillaFiltrada();
       document.getElementById('modal-planilla').classList.remove('hidden');
     }
@@ -1664,7 +1614,6 @@
       document.getElementById('cfg-prestamos').value = corteCfg.prestamos ? '$' + fmtCOP(corteCfg.prestamos) : '';
       document.getElementById('cfg-prima').value = corteCfg.prima ? '$' + fmtCOP(corteCfg.prima) : '';
 
-      // Si es CONDUCTOR, la planilla se muestra en modo solo lectura
       const esAdmin = currentUser && currentUser.rol === 'ADMIN';
       ['cfg-prestamos', 'cfg-prima', 'cfg-dias-trabajados'].forEach(id => {
         const inp = document.getElementById(id);
@@ -1697,16 +1646,8 @@
           const nRec = Number(v.gastosNoReconocidos) || 0;
           const valV = Number(v.valorViaje) || 0;
 
-          sPeajesEf += t.totalPeajes;
-          sPeajesEl += pEl;
-          sCombEf += t.totalCombustible;
-          sCombCr += cCr;
-          sAnt += t.totalAnticipos;
-          sGExt += gEx;
-          sOtros += t.totalOtros;
-          sOtrosCr += oCr;
-          sNoRec += nRec;
-          sValor += valV;
+          sPeajesEf += t.totalPeajes; sPeajesEl += pEl; sCombEf += t.totalCombustible; sCombCr += cCr;
+          sAnt += t.totalAnticipos; sGExt += gEx; sOtros += t.totalOtros; sOtrosCr += oCr; sNoRec += nRec; sValor += valV;
 
           return `
             <tr class="hover:bg-slate-50">
@@ -1726,8 +1667,7 @@
               <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalOtros)}</td>
               <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(oCr)}</td>
               <td class="border border-slate-300 px-1.5 py-1 text-right font-extrabold">$${fmtCOP(valV)}</td>
-            </tr>
-          `;
+            </tr>`;
         }).join('');
       }
 
@@ -1743,8 +1683,7 @@
           <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sOtros)}</td>
           <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sOtrosCr)}</td>
           <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sValor)}</td>
-        </tr>
-      `;
+        </tr>`;
 
       const totalCostosGastosAnt = sPeajesEf + sPeajesEl + sCombEf + sCombCr + sAnt + sGExt + sOtros + sOtrosCr;
       const totalGastosEfectivo = sPeajesEf + sCombEf + sOtros - sNoRec;
@@ -1755,8 +1694,7 @@
         <div class="bg-amber-50 rounded-xl p-2 border border-amber-200"><p class="text-[9px] font-bold text-amber-700 uppercase">Gastos en efectivo</p><p class="font-extrabold text-amber-800">$${fmtCOP(totalGastosEfectivo)}</p></div>
         <div class="bg-slate-50 rounded-xl p-2 border border-slate-200"><p class="text-[9px] font-bold text-slate-500 uppercase">No reconocidos</p><p class="font-extrabold text-slate-800">$${fmtCOP(sNoRec)}</p></div>
         <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-200"><p class="text-[9px] font-bold text-emerald-700 uppercase">Total anticipos</p><p class="font-extrabold text-emerald-800">$${fmtCOP(sAnt)}</p></div>
-        <div class="bg-slate-100 rounded-xl p-2 border border-slate-300"><p class="text-[9px] font-bold text-slate-600 uppercase">Diferencia efectivo</p><p class="font-extrabold ${diferenciaEfectivo >= 0 ? 'text-emerald-700' : 'text-red-600'}">$${fmtCOP(diferenciaEfectivo)}</p></div>
-      `;
+        <div class="bg-slate-100 rounded-xl p-2 border border-slate-300"><p class="text-[9px] font-bold text-slate-600 uppercase">Diferencia efectivo</p><p class="font-extrabold ${diferenciaEfectivo >= 0 ? 'text-emerald-700' : 'text-red-600'}">$${fmtCOP(diferenciaEfectivo)}</p></div>`;
 
       planillaTotalesTemp = { sAnt, sGExt, sPeajesEf, sPeajesEl, sCombEf, sCombCr, sOtros, sOtrosCr, sNoRec, sValor };
       actualizarCalculosPlanilla();
@@ -1780,9 +1718,7 @@
       const comision = planillaTotalesTemp.sValor * (comisionPct / 100);
       const subtotal = comision + basico;
       const ibc = subtotal * 0.6;
-
-      const totalGastosEfectivo = planillaTotalesTemp.sPeajesEf + planillaTotalesTemp.sCombEf + planillaTotalesTemp.sOtros - planillaTotalesTemp.sNoRec;
-      const difGastos = totalGastosEfectivo - planillaTotalesTemp.sAnt;
+      const difGastos = (planillaTotalesTemp.sPeajesEf + planillaTotalesTemp.sCombEf + planillaTotalesTemp.sOtros - planillaTotalesTemp.sNoRec) - planillaTotalesTemp.sAnt;
       const difDev = difGastos > 0 ? difGastos : 0;
       const difDed = difGastos < 0 ? Math.abs(difGastos) : 0;
       const salud = ibc * (saludPct / 100);
@@ -1791,37 +1727,27 @@
       const totalDed = difDed + salud + pension + prestamos;
       const totalAPagar = totalDev - totalDed;
 
-      const ibcBox = document.getElementById('mpl-ibc-box');
-      if (ibcBox) {
-        ibcBox.innerHTML = `
-          <h4 class="text-[11px] font-extrabold uppercase text-blue-900">Base y seguridad social</h4>
-          <div class="flex justify-between"><span>Días laborados</span><span class="font-bold">${dias}</span></div>
-          <div class="flex justify-between"><span>VR Base del viaje</span><span class="font-bold">$${fmtCOP(planillaTotalesTemp.sValor)}</span></div>
-          <div class="flex justify-between"><span>Comisión (${comisionPct}%)</span><span class="font-bold">$${fmtCOP(comision)}</span></div>
-          <div class="flex justify-between"><span>Básico</span><span class="font-bold">$${fmtCOP(basico)}</span></div>
-          <div class="flex justify-between border-t border-blue-200 pt-1"><span>Subtotal</span><span class="font-bold">$${fmtCOP(subtotal)}</span></div>
-          <div class="flex justify-between bg-blue-100 rounded-lg px-2 py-1 mt-1 font-extrabold text-blue-950"><span>IBC Seg. Social</span><span>$${fmtCOP(ibc)}</span></div>
-        `;
-      }
+      document.getElementById('mpl-ibc-box').innerHTML = `
+        <h4 class="text-[11px] font-extrabold uppercase text-blue-900">Base y seguridad social</h4>
+        <div class="flex justify-between"><span>Días laborados</span><span class="font-bold">${dias}</span></div>
+        <div class="flex justify-between"><span>VR Base del viaje</span><span class="font-bold">$${fmtCOP(planillaTotalesTemp.sValor)}</span></div>
+        <div class="flex justify-between"><span>Comisión (${comisionPct}%)</span><span class="font-bold">$${fmtCOP(comision)}</span></div>
+        <div class="flex justify-between"><span>Básico</span><span class="font-bold">$${fmtCOP(basico)}</span></div>
+        <div class="flex justify-between border-t border-blue-200 pt-1"><span>Subtotal</span><span class="font-bold">$${fmtCOP(subtotal)}</span></div>
+        <div class="flex justify-between bg-blue-100 rounded-lg px-2 py-1 mt-1 font-extrabold text-blue-950"><span>IBC Seg. Social</span><span>$${fmtCOP(ibc)}</span></div>`;
 
-      const pagoBox = document.getElementById('mpl-pago-box');
-      if (pagoBox) {
-        pagoBox.innerHTML = `
-          <h4 class="text-[11px] font-extrabold uppercase text-emerald-900">Detalle de pago</h4>
-          <div class="grid grid-cols-3 text-[10px] font-bold text-emerald-800 border-b border-emerald-200 pb-0.5">
-            <span>Detalle</span><span class="text-right">Deveng.</span><span class="text-right">Deduc.</span>
-          </div>
-          <div class="grid grid-cols-3 text-[11px]"><span>Salario</span><span class="text-right">$${fmtCOP(basico)}</span><span class="text-right"></span></div>
-          <div class="grid grid-cols-3 text-[11px]"><span>Comisión</span><span class="text-right">$${fmtCOP(comision)}</span><span class="text-right"></span></div>
-          <div class="grid grid-cols-3 text-[11px]"><span>Dif. gastos</span><span class="text-right">$${fmtCOP(difDev)}</span><span class="text-right text-red-600">$${fmtCOP(difDed)}</span></div>
-          <div class="grid grid-cols-3 text-[11px]"><span>Salud ${saludPct}%</span><span class="text-right"></span><span class="text-right">$${fmtCOP(salud)}</span></div>
-          <div class="grid grid-cols-3 text-[11px]"><span>Pensión ${pensionPct}%</span><span class="text-right"></span><span class="text-right">$${fmtCOP(pension)}</span></div>
-          <div class="grid grid-cols-3 text-[11px]"><span>Préstamos</span><span class="text-right"></span><span class="text-right">$${fmtCOP(prestamos)}</span></div>
-          <div class="grid grid-cols-3 text-[11px]"><span>Prima pagada</span><span class="text-right">$${fmtCOP(prima)}</span><span class="text-right"></span></div>
-          <div class="grid grid-cols-3 text-[11px] font-bold border-t border-emerald-200 pt-0.5"><span>Totales</span><span class="text-right">$${fmtCOP(totalDev)}</span><span class="text-right">$${fmtCOP(totalDed)}</span></div>
-          <div class="flex justify-between bg-emerald-600 text-white rounded-lg px-2.5 py-1.5 mt-1 font-extrabold text-xs"><span>TOTAL A PAGAR</span><span>$${fmtCOP(totalAPagar)}</span></div>
-        `;
-      }
+      document.getElementById('mpl-pago-box').innerHTML = `
+        <h4 class="text-[11px] font-extrabold uppercase text-emerald-900">Detalle de pago</h4>
+        <div class="grid grid-cols-3 text-[10px] font-bold text-emerald-800 border-b border-emerald-200 pb-0.5"><span>Detalle</span><span class="text-right">Deveng.</span><span class="text-right">Deduc.</span></div>
+        <div class="grid grid-cols-3 text-[11px]"><span>Salario</span><span class="text-right">$${fmtCOP(basico)}</span><span></span></div>
+        <div class="grid grid-cols-3 text-[11px]"><span>Comisión</span><span class="text-right">$${fmtCOP(comision)}</span><span></span></div>
+        <div class="grid grid-cols-3 text-[11px]"><span>Dif. gastos</span><span class="text-right">$${fmtCOP(difDev)}</span><span class="text-right text-red-600">$${fmtCOP(difDed)}</span></div>
+        <div class="grid grid-cols-3 text-[11px]"><span>Salud ${saludPct}%</span><span></span><span class="text-right">$${fmtCOP(salud)}</span></div>
+        <div class="grid grid-cols-3 text-[11px]"><span>Pensión ${pensionPct}%</span><span></span><span class="text-right">$${fmtCOP(pension)}</span></div>
+        <div class="grid grid-cols-3 text-[11px]"><span>Préstamos</span><span></span><span class="text-right">$${fmtCOP(prestamos)}</span></div>
+        <div class="grid grid-cols-3 text-[11px]"><span>Prima pagada</span><span class="text-right">$${fmtCOP(prima)}</span><span></span></div>
+        <div class="grid grid-cols-3 text-[11px] font-bold border-t border-emerald-200 pt-0.5"><span>Totales</span><span class="text-right">$${fmtCOP(totalDev)}</span><span class="text-right">$${fmtCOP(totalDed)}</span></div>
+        <div class="flex justify-between bg-emerald-600 text-white rounded-lg px-2.5 py-1.5 mt-1 font-extrabold text-xs"><span>TOTAL A PAGAR</span><span>$${fmtCOP(totalAPagar)}</span></div>`;
     }
 
     function guardarConfigNominaPlanilla() {
@@ -1849,18 +1775,13 @@
       }
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' });
-
       const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
       const cfg = state.configNomina || { saludPct: 4, pensionPct: 4 };
       const viajes = obtenerViajesPlanillaFiltrados();
       const filtroKey = document.getElementById('mpl-filtro-corte')?.value || 'PENDIENTES';
       const corteCfg = obtenerConfigCorteConductor(cond, filtroKey);
 
-      const periodoLabel = (adminMesLiquidadoSel && adminCorteLiquidadoSel)
-        ? `${adminMesLiquidadoSel.toUpperCase()} - CORTE ${adminCorteLiquidadoSel}`
-        : (filtroKey.includes('|') ? filtroKey.replace('|', ' - CORTE ').toUpperCase() : 'PLANILLA');
-
-      let periodoPdf = periodoLabel;
+      let periodoPdf = 'PLANILLA';
       if (adminMesLiquidadoSel && adminCorteLiquidadoSel) {
         const rango = Number(adminCorteLiquidadoSel) === 1 ? '01 AL 15' : '16 AL 30';
         periodoPdf = `${rango} DE ${adminMesLiquidadoSel.toUpperCase()}`;
@@ -1870,20 +1791,17 @@
         periodoPdf = `${rango} DE ${mesFiltro.toUpperCase()}`;
       }
 
-      // Encabezado
       doc.setFontSize(13);
       doc.setFont(undefined, 'bold');
       doc.text('TRANSPORTADORA EL PORTAL', 139.7, 12, { align: 'center' });
       doc.setFontSize(10);
       doc.text(`LIQUIDACIÓN VIAJES DEL MES — PERIODO: ${periodoPdf}`, 139.7, 17, { align: 'center' });
-
       doc.setFontSize(8.5);
       doc.text(`CONDUCTOR: ${cond ? cond.nombre.toUpperCase() : ''}`, 10, 24);
       doc.text(`CÉDULA: ${cond && cond.cedula ? cond.cedula : ''}`, 130, 24);
       doc.text(`PLACA: ${cond ? cond.placa : ''}`, 215, 24);
 
       let sPeajesEf = 0, sPeajesEl = 0, sCombEf = 0, sCombCr = 0, sAnt = 0, sGExt = 0, sOtros = 0, sOtrosCr = 0, sNoRec = 0, sValor = 0;
-
       const bodyRows = viajes.map((v, i) => {
         const t = calcularTotalesViaje(v);
         const pEl = Number(v.peajesElectronicos) || 0;
@@ -1892,10 +1810,8 @@
         const oCr = Number(v.otrosGastosCredito) || 0;
         const nRec = Number(v.gastosNoReconocidos) || 0;
         const valV = Number(v.valorViaje) || 0;
-
         sPeajesEf += t.totalPeajes; sPeajesEl += pEl; sCombEf += t.totalCombustible; sCombCr += cCr;
         sAnt += t.totalAnticipos; sGExt += gEx; sOtros += t.totalOtros; sOtrosCr += oCr; sNoRec += nRec; sValor += valV;
-
         return [
           v.numero || (i + 1), fmtFechaCorta(v.fecha), v.origen || '', v.destino || '', v.empresaNombre || '',
           v.manifiesto || '', (v.remisiones || []).join('-'),
@@ -1903,7 +1819,6 @@
           '$' + fmtCOP(t.totalAnticipos), '$' + fmtCOP(gEx), '$' + fmtCOP(t.totalOtros), '$' + fmtCOP(oCr), '$' + fmtCOP(valV)
         ];
       });
-
       bodyRows.push([
         '', '', '', '', '', '', 'TOTALES',
         '$' + fmtCOP(sPeajesEf), '$' + fmtCOP(sPeajesEl), '$' + fmtCOP(sCombEf), '$' + fmtCOP(sCombCr),
@@ -1916,10 +1831,7 @@
         theme: 'grid',
         styles: { fontSize: 6.2, cellPadding: 1.2, lineColor: [180, 180, 180], lineWidth: 0.1 },
         headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 5.8, halign: 'center' },
-        head: [[
-          'N°', 'FECHA', 'ORIGEN', 'DESTINO', 'EMPRESA', 'MANIF.', 'FOLIO/REM.',
-          'PEAJ. EF.', 'PEAJ. EL.', 'COMB. EF.', 'COMB. CR.', 'ANTIC.', 'G. EXT.', 'OTROS', 'OTR. CR.', 'VALOR VIAJE'
-        ]],
+        head: [['N°', 'FECHA', 'ORIGEN', 'DESTINO', 'EMPRESA', 'MANIF.', 'FOLIO/REM.', 'PEAJ. EF.', 'PEAJ. EL.', 'COMB. EF.', 'COMB. CR.', 'ANTIC.', 'G. EXT.', 'OTROS', 'OTR. CR.', 'VALOR VIAJE']],
         body: bodyRows,
         didParseCell: function (data) {
           if (data.row.index === bodyRows.length - 1) {
@@ -1937,11 +1849,9 @@
       const pensionPct = Number(cfg.pensionPct) || 0;
       const prestamos = parseCOP(document.getElementById('cfg-prestamos')?.value) || corteCfg.prestamos || 0;
       const prima = parseCOP(document.getElementById('cfg-prima')?.value) || corteCfg.prima || 0;
-
       const totalCostosGastosAnt = sPeajesEf + sPeajesEl + sCombEf + sCombCr + sAnt + sGExt + sOtros + sOtrosCr;
       const totalGastosEfectivo = sPeajesEf + sCombEf + sOtros - sNoRec;
       const diferenciaEfectivo = totalGastosEfectivo - sAnt;
-
       const basico = (salarioMensual / 30) * dias;
       const comision = sValor * (comisionPct / 100);
       const subtotal = comision + basico;
@@ -1954,14 +1864,9 @@
       const totalDed = difDed + salud + pension + prestamos;
       const totalAPagar = totalDev - totalDed;
 
-      // Cuadro 1: Costos y gastos (izquierda)
       doc.autoTable({
-        startY: finalY,
-        margin: { left: 8 },
-        tableWidth: 82,
-        theme: 'grid',
-        styles: { fontSize: 7, cellPadding: 1.5 },
-        headStyles: { fillColor: [51, 65, 85], textColor: 255 },
+        startY: finalY, margin: { left: 8 }, tableWidth: 82, theme: 'grid',
+        styles: { fontSize: 7, cellPadding: 1.5 }, headStyles: { fillColor: [51, 65, 85], textColor: 255 },
         head: [['RESUMEN DE GASTOS', 'VALOR']],
         body: [
           ['Total costos, gastos y ant.', '$' + fmtCOP(totalCostosGastosAnt)],
@@ -1974,14 +1879,9 @@
         ]
       });
 
-      // Cuadro 2: Base y seguridad social (centro)
       doc.autoTable({
-        startY: finalY,
-        margin: { left: 98 },
-        tableWidth: 78,
-        theme: 'grid',
-        styles: { fontSize: 7, cellPadding: 1.5 },
-        headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+        startY: finalY, margin: { left: 98 }, tableWidth: 78, theme: 'grid',
+        styles: { fontSize: 7, cellPadding: 1.5 }, headStyles: { fillColor: [30, 58, 138], textColor: 255 },
         head: [['BASE Y SEGURIDAD SOCIAL', 'VALOR']],
         body: [
           ['Días laborados', String(dias)],
@@ -1993,14 +1893,9 @@
         ]
       });
 
-      // Cuadro 3: Detalle de pago (derecha)
       doc.autoTable({
-        startY: finalY,
-        margin: { left: 184 },
-        tableWidth: 87,
-        theme: 'grid',
-        styles: { fontSize: 7, cellPadding: 1.5 },
-        headStyles: { fillColor: [5, 150, 105], textColor: 255 },
+        startY: finalY, margin: { left: 184 }, tableWidth: 87, theme: 'grid',
+        styles: { fontSize: 7, cellPadding: 1.5 }, headStyles: { fillColor: [5, 150, 105], textColor: 255 },
         head: [['DETALLE', 'DEVENG.', 'DEDUC.']],
         body: [
           ['Salario', '$' + fmtCOP(basico), ''],
@@ -2016,7 +1911,7 @@
         ]
       });
 
-      doc.save(`Liquidacion_${cond ? cond.placa : 'cond'}_${periodoLabel.replace(/\s+/g, '_')}.pdf`);
+      doc.save(`Liquidacion_${cond ? cond.placa : 'cond'}_${periodoPdf.replace(/\s+/g, '_')}.pdf`);
       showToast('Liquidación PDF descargada.');
     }
 
@@ -2144,9 +2039,7 @@
       const difEl = document.getElementById('mc-diferencia');
       difEl.textContent = `$ ${fmtCOP(diferenciaTotal)}`;
       difEl.className = `text-sm font-extrabold ${diferenciaTotal >= 0 ? 'text-emerald-700' : 'text-red-600'}`;
-      const totPagarEl = document.getElementById('mc-total-pagar');
-      if (totPagarEl) totPagarEl.textContent = `$ ${fmtCOP(totalAPagar)}`;
-
+      document.getElementById('mc-total-pagar').textContent = `$ ${fmtCOP(totalAPagar)}`;
       document.getElementById('modal-corte-resumen').classList.remove('hidden');
     }
 
@@ -2191,9 +2084,7 @@
 
         lista.innerHTML = `
           <div class="flex items-center justify-between gap-2">
-            <button type="button" onclick="corteEnDetalleKey=null; renderLiquidadosConductor();" class="text-xs font-bold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-xl">
-              <i class="fa-solid fa-arrow-left"></i> Volver a cortes
-            </button>
+            <button type="button" onclick="corteEnDetalleKey=null; renderLiquidadosConductor();" class="text-xs font-bold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-xl"><i class="fa-solid fa-arrow-left"></i> Volver a cortes</button>
             <span class="text-xs font-extrabold text-emerald-800">${labelMes} • Corte ${cNumStr}</span>
           </div>
           ${delCorte.map(v => {
@@ -2208,10 +2099,8 @@
                   <span class="text-xs font-extrabold text-amber-600">$${fmtCOP(t.totalGastos)}</span>
                   <button type="button" onclick="verViaje('${v.id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold">Ver</button>
                 </div>
-              </div>
-            `;
-          }).join('')}
-        `;
+              </div>`;
+          }).join('')}`;
         return;
       }
 
@@ -2238,8 +2127,7 @@
               <p class="text-[11px] text-emerald-700 font-semibold">${m.c2} viaje(s)</p>
             </button>
           </div>
-        </div>
-      `).join('');
+        </div>`).join('');
     }
 
     function recalcularResumenForm() {
@@ -2248,7 +2136,6 @@
       const otros = formGastosTemp.reduce((a, g) => a + (Number(g.total) || 0), 0);
       const totG = comb + otros;
       const saldo = antic - totG;
-
       document.getElementById('res-anticipos').textContent = `$ ${fmtCOP(antic)}`;
       document.getElementById('res-gastos').textContent = `$ ${fmtCOP(totG)}`;
       const saldoEl = document.getElementById('res-saldo');
@@ -2258,14 +2145,8 @@
 
     function guardarViaje() {
       const idExistente = document.getElementById('f-id').value;
-      if (idExistente && !tienePermiso('editar_viajes')) {
-        showToast('No tienes permiso para editar viajes.', 'warning');
-        return;
-      }
-      if (!idExistente && !tienePermiso('crear_viajes')) {
-        showToast('No tienes permiso para crear viajes.', 'warning');
-        return;
-      }
+      if (idExistente && !tienePermiso('editar_viajes')) { showToast('No tienes permiso para editar viajes.', 'warning'); return; }
+      if (!idExistente && !tienePermiso('crear_viajes')) { showToast('No tienes permiso para crear viajes.', 'warning'); return; }
 
       const fecha = document.getElementById('f-fecha').value;
       const numero = document.getElementById('f-numero').value.trim();
@@ -2274,6 +2155,12 @@
       const placaSnapshot = document.getElementById('f-placa').value.trim().toUpperCase();
       const origen = document.getElementById('f-origen').value.trim();
       const destino = document.getElementById('f-destino').value.trim();
+      if (esConductorAgua(conductorId) && destino) {
+        state.plantas = Array.isArray(state.plantas) ? state.plantas : [];
+        if (!state.plantas.some(p => p.toLowerCase() === destino.toLowerCase())) {
+          state.plantas.push(destino);
+        }
+      }
       const empresaNit = document.getElementById('f-empresa-nit').value.trim();
       const empresaNombre = document.getElementById('f-empresa-nombre').value.trim() || document.getElementById('f-empresa-search').value.trim();
       const valorViaje = parseCOP(document.getElementById('f-valor-viaje').value) || '';
@@ -2303,27 +2190,15 @@
 
       const viajeObj = {
         id: idExistente || 'v-' + Date.now(),
-        numero,
-        fecha,
-        conductorId,
-        conductorNombre,
-        placaSnapshot,
-        origen,
-        destino,
-        empresaNit,
-        empresaNombre,
-        valorViaje,
-        toneladas,
-        remisiones,
-        anticipos,
-        combustible,
-        gastos: formGastosTemp
+        numero, fecha, conductorId, conductorNombre, placaSnapshot,
+        origen, destino, empresaNit, empresaNombre, valorViaje, toneladas,
+        remisiones, anticipos, combustible, gastos: formGastosTemp
       };
 
       const tot = calcularTotalesViaje(viajeObj);
       openConfirm(
         idExistente ? `Verificar Viaje N° ${numero}` : `Este es su Viaje N° ${numero}`,
-        `Este es su Viaje N° ${numero}. Ruta: ${origen} → ${destino} | Placa: ${placaSnapshot} | Anticipos: $${fmtCOP(tot.totalAnticipos)} | Gastos: $${fmtCOP(tot.totalGastos)}. ¿Confirmas que la información es correcta?`,
+        `Ruta: ${origen} → ${destino} | Placa: ${placaSnapshot} | Anticipos: $${fmtCOP(tot.totalAnticipos)} | Gastos: $${fmtCOP(tot.totalGastos)}. ¿Confirmas que la información es correcta?`,
         () => {
           if (idExistente) {
             const idx = state.viajes.findIndex(v => v.id === idExistente);
@@ -2332,7 +2207,7 @@
             state.viajes.unshift(viajeObj);
           }
           saveState();
-          showToast(`Viaje ${numero} guardado localmente.`);
+          showToast(`Viaje ${numero} guardado.`);
           irAVista('inicio');
         }
       );
@@ -2340,7 +2215,6 @@
       document.getElementById('confirm-ok-btn').className = 'px-4 py-2 rounded-xl text-xs font-bold text-slate-950 bg-amber-500 hover:bg-amber-600';
     }
 
-    // VISTA 3: VER VIAJE
     function verViaje(id) {
       const v = state.viajes.find(x => x.id === id);
       if (!v) return;
@@ -2410,17 +2284,17 @@
       }
     }
 
-    // VISTA 4: CATÁLOGOS & PERMISOS
+    // CATÁLOGOS
     function cambiarTabCatalogo(tab) {
       tabCatalogoActual = tab;
-      ['conductores', 'empresas', 'terceros', 'usuarios'].forEach(t => {
+      ['conductores', 'empresas', 'terceros', 'conceptos', 'usuarios'].forEach(t => {
         const btn = document.getElementById('catTab-' + t);
         if (!btn) return;
         btn.className = t === tab
           ? 'flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition bg-white text-slate-900 shadow-sm'
           : 'flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600';
       });
-      document.getElementById('catImportBox').classList.toggle('hidden', tab === 'usuarios');
+      document.getElementById('catImportBox').classList.toggle('hidden', tab === 'usuarios' || tab === 'conceptos');
       renderCatalogos();
     }
 
@@ -2428,13 +2302,28 @@
       const formCont = document.getElementById('catFormContainer');
       const listaCont = document.getElementById('catListaContainer');
 
+      if (tabCatalogoActual === 'conceptos') {
+        const listaConceptos = obtenerConceptos();
+        formCont.innerHTML = `
+          <p class="text-xs font-bold text-slate-700">Agregar nuevo concepto de gasto</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" id="cat-con-nombre" placeholder="Ej: Lavado, Alimentación..." class="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <button type="button" onclick="agregarConceptoCatalogo()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
+          </div>`;
+        listaCont.innerHTML = listaConceptos.map((con, idx) => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs gap-2">
+            <p class="font-bold text-slate-800">${con}</p>
+            <button type="button" onclick="eliminarConceptoCatalogo(${idx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
+          </div>`).join('');
+        return;
+      }
+
       if (tabCatalogoActual === 'usuarios') {
         const permsChecks = PERMISOS_CATALOGO.map(p => `
           <label class="flex items-center gap-2 text-xs text-slate-700">
             <input type="checkbox" class="usr-perm accent-amber-500" data-perm="${p.key}" />
             <span>${p.label}</span>
-          </label>
-        `).join('');
+          </label>`).join('');
 
         formCont.innerHTML = `
           <p class="text-xs font-bold text-slate-700">Crear nuevo usuario y permisos</p>
@@ -2457,8 +2346,7 @@
             </select>
           </div>
           <div class="grid grid-cols-2 gap-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200">${permsChecks}</div>
-          <button type="button" onclick="guardarNuevoUsuario()" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">+ Crear usuario</button>
-        `;
+          <button type="button" onclick="guardarNuevoUsuario()" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">+ Crear usuario</button>`;
 
         listaCont.innerHTML = (state.usuarios || []).map((u, idx) => `
           <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2.5">
@@ -2474,11 +2362,9 @@
                 <label class="flex items-center gap-1.5 text-[11px] text-slate-700">
                   <input type="checkbox" ${u.permisos && u.permisos[p.key] ? 'checked' : ''} ${u.rol === 'ADMIN' ? 'disabled' : ''} onchange="togglePermisoUsuario('${u.id}', '${p.key}', this.checked)" class="accent-amber-500" />
                   <span class="${u.rol === 'ADMIN' ? 'text-slate-400' : ''}">${p.label}</span>
-                </label>
-              `).join('')}
+                </label>`).join('')}
             </div>
-          </div>
-        `).join('');
+          </div>`).join('');
         return;
       }
 
@@ -2512,6 +2398,10 @@
             <input type="text" id="cat-c-salario" inputmode="numeric" oninput="formatearInputMoneda(this)" placeholder="Salario $" class="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" />
             <input type="number" id="cat-c-dias" min="0" max="31" step="1" placeholder="Días lab." class="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" />
           </div>
+          <label class="flex items-center gap-2 text-xs font-semibold text-blue-900 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 cursor-pointer">
+            <input type="checkbox" id="cat-c-agua" class="accent-blue-600 w-4 h-4" />
+            <span>Transporta agua (Origen fijo: Parqueadero / Destino: Planta)</span>
+          </label>
           <div class="flex gap-2">
             ${editingConductorIdx !== null ? `<button type="button" onclick="cancelarEdicionConductor()" class="px-3 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">Cancelar</button>` : ''}
             <button type="button" onclick="agregarConductor()" class="flex-1 bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2.5 px-3">${editingConductorIdx !== null ? 'Guardar cambios' : '+ Agregar conductor'}</button>
@@ -2523,6 +2413,7 @@
               <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px]">
                 ${c.cedula ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">CC: ${c.cedula}</span>` : ''}
                 <span class="px-2 py-0.5 rounded bg-slate-100 font-extrabold text-slate-700">${c.placa}</span>
+                ${c.transportaAgua ? `<span class="px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 font-bold"><i class="fa-solid fa-droplet mr-0.5"></i>Agua</span>` : ''}
                 <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 font-bold">Com: ${c.comisionPct ?? 8}%</span>
                 <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">Sal: $${fmtCOP(c.salario || 0)}</span>
                 <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold">Días: ${c.diasTrabajados ?? 15}</span>
@@ -2584,9 +2475,11 @@
       const inpCom = document.getElementById('cat-c-comision');
       const inpSal = document.getElementById('cat-c-salario');
       const inpDias = document.getElementById('cat-c-dias');
+      const inpAgua = document.getElementById('cat-c-agua');
       if (inpCom) inpCom.value = c.comisionPct ?? 8;
       if (inpSal) inpSal.value = c.salario ? '$' + fmtCOP(c.salario) : '';
       if (inpDias) inpDias.value = c.diasTrabajados ?? 15;
+      if (inpAgua) inpAgua.checked = Boolean(c.transportaAgua);
       document.getElementById('cat-c-nombre').focus();
     }
 
@@ -2652,28 +2545,43 @@
       });
     }
 
+    function agregarConceptoCatalogo() {
+      const inp = document.getElementById('cat-con-nombre');
+      const nombre = (inp?.value || '').trim();
+      if (!nombre) return;
+      const lista = obtenerConceptos();
+      if (lista.some(c => c.toLowerCase() === nombre.toLowerCase())) {
+        showToast('Ese concepto ya existe.', 'warning');
+        return;
+      }
+      lista.push(nombre);
+      saveState();
+      poblarSelectsBase();
+      renderCatalogos();
+      showToast(`Concepto "${nombre}" agregado.`);
+    }
+
+    function eliminarConceptoCatalogo(idx) {
+      openConfirm('Eliminar concepto', '¿Seguro que deseas eliminar este concepto de gasto?', () => {
+        obtenerConceptos().splice(idx, 1);
+        saveState();
+        poblarSelectsBase();
+        renderCatalogos();
+        showToast('Concepto eliminado.');
+      });
+    }
+
     function guardarNuevoUsuario() {
       const nombre = document.getElementById('usrNombre').value.trim();
       const usuario = document.getElementById('usrLogin').value.trim().toLowerCase();
       const password = document.getElementById('usrPass').value.trim();
       const rol = document.getElementById('usrRol').value;
       const conductorId = document.getElementById('usrConductorId').value || null;
-
-      if (!nombre || !usuario || !password) {
-        showToast('Completa nombre, usuario y contraseña.', 'warning');
-        return;
-      }
-      if (state.usuarios.some(u => u.usuario.toLowerCase() === usuario)) {
-        showToast('Ese nombre de usuario ya existe.', 'error');
-        return;
-      }
-
+      if (!nombre || !usuario || !password) { showToast('Completa nombre, usuario y contraseña.', 'warning'); return; }
+      if (state.usuarios.some(u => u.usuario.toLowerCase() === usuario)) { showToast('Ese nombre de usuario ya existe.', 'error'); return; }
       const permisos = {};
-      document.querySelectorAll('.usr-perm').forEach(chk => {
-        permisos[chk.dataset.perm] = rol === 'ADMIN' ? true : chk.checked;
-      });
-
-      state.usuarios.push({ id: 'u-' + Date.now(), nombre, usuario, password, rol, conductorId, permisos });
+      document.querySelectorAll('.usr-perm').forEach(chk => { permisos[chk.dataset.perm] = rol === 'ADMIN' ? true : chk.checked; });
+      state.usuarios.push({ id: 'u-' + Date.now(), nombre, usuario, password, rol, conductorId, fotoPerfil: '', permisos });
       saveState();
       renderCatalogos();
       showToast(`Usuario "${usuario}" creado.`);
@@ -2702,22 +2610,20 @@
       const comisionPct = parseFloat(document.getElementById('cat-c-comision')?.value) || 0;
       const salario = parseCOP(document.getElementById('cat-c-salario')?.value);
       const diasTrabajados = parseInt(document.getElementById('cat-c-dias')?.value, 10) || 15;
+      const transportaAgua = Boolean(document.getElementById('cat-c-agua')?.checked);
       if (!nombre || !placa) return;
       if (editingConductorIdx !== null && state.conductores[editingConductorIdx]) {
         const actual = state.conductores[editingConductorIdx];
-        actual.nombre = nombre;
-        actual.cedula = cedula;
-        actual.placa = placa;
-        actual.comisionPct = comisionPct;
-        actual.salario = salario;
-        actual.diasTrabajados = diasTrabajados;
+        actual.nombre = nombre; actual.cedula = cedula; actual.placa = placa;
+        actual.comisionPct = comisionPct; actual.salario = salario;
+        actual.diasTrabajados = diasTrabajados; actual.transportaAgua = transportaAgua;
         editingConductorIdx = null;
         saveState();
         renderCatalogos();
         showToast('Conductor actualizado.');
         return;
       }
-      state.conductores.push({ id: 'c-' + Date.now(), nombre, cedula, placa, comisionPct, salario, diasTrabajados });
+      state.conductores.push({ id: 'c-' + Date.now(), nombre, cedula, placa, comisionPct, salario, diasTrabajados, transportaAgua });
       saveState();
       renderCatalogos();
       showToast('Conductor agregado.');
@@ -2754,8 +2660,6 @@
           const sheet = wb.Sheets[wb.SheetNames[0]];
           const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
           const normKey = k => String(k || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-
-          // Detecta automáticamente en qué fila están los encabezados reales (útil para .xls contables)
           const nitAliases = ['nit', 'identificacion', 'documento', 'cedula', 'numero de identificacion', 'id tercero', 'num doc', 'no. doc', 'cc/nit', 'nit/cc', 'ruc'];
           const nomAliases = ['razon social', 'nombre tercero', 'nombre completo', 'nombre comercial', 'nombre', 'tercero', 'empresa', 'razon', 'cliente', 'proveedor'];
           const placaAliases = ['placa', 'vehiculo'];
@@ -2765,27 +2669,15 @@
             const rowStr = (matrix[i] || []).map(normKey);
             const hasNitOrPlaca = rowStr.some(c => nitAliases.some(a => c.includes(a)) || placaAliases.some(a => c.includes(a)));
             const hasName = rowStr.some(c => nomAliases.some(a => c.includes(a)));
-            if (hasNitOrPlaca && hasName) {
-              headerIdx = i;
-              break;
-            }
+            if (hasNitOrPlaca && hasName) { headerIdx = i; break; }
           }
-
           const headers = (matrix[headerIdx] || []).map(normKey);
           const dataRows = matrix.slice(headerIdx + 1);
-
           const findCol = (aliases) => {
-            for (const alias of aliases) {
-              const exact = headers.findIndex(h => h === alias);
-              if (exact !== -1) return exact;
-            }
-            for (const alias of aliases) {
-              const partial = headers.findIndex(h => h.includes(alias));
-              if (partial !== -1) return partial;
-            }
+            for (const alias of aliases) { const exact = headers.findIndex(h => h === alias); if (exact !== -1) return exact; }
+            for (const alias of aliases) { const partial = headers.findIndex(h => h.includes(alias)); if (partial !== -1) return partial; }
             return -1;
           };
-
           const colNit = findCol(nitAliases);
           const colNom = findCol(nomAliases);
           const colPlaca = findCol(placaAliases);
@@ -2795,28 +2687,17 @@
             const nit = colNit !== -1 ? String(r[colNit] || '').trim() : '';
             const nombre = colNom !== -1 ? String(r[colNom] || '').trim() : '';
             const placa = colPlaca !== -1 ? String(r[colPlaca] || '').trim().toUpperCase() : '';
-
             if (tabCatalogoActual === 'conductores' && nombre && placa) {
               if (!state.conductores.some(c => c.nombre.toLowerCase() === nombre.toLowerCase() && c.placa === placa)) {
-                state.conductores.push({ id: 'c-' + Date.now() + '-' + agregados, nombre, placa });
+                state.conductores.push({ id: 'c-' + Date.now() + '-' + agregados, nombre, placa, transportaAgua: false });
                 agregados++;
               }
             } else if (tabCatalogoActual === 'empresas' && nit && nombre) {
               const existing = state.empresas.find(emp => emp.nit === nit);
-              if (existing) {
-                existing.nombre = nombre;
-              } else {
-                state.empresas.push({ nit, nombre });
-                agregados++;
-              }
+              if (existing) existing.nombre = nombre; else { state.empresas.push({ nit, nombre }); agregados++; }
             } else if (tabCatalogoActual === 'terceros' && nit && nombre) {
               const existing = state.terceros.find(ter => ter.nit === nit);
-              if (existing) {
-                existing.nombre = nombre;
-              } else {
-                state.terceros.push({ nit, nombre });
-                agregados++;
-              }
+              if (existing) existing.nombre = nombre; else { state.terceros.push({ nit, nombre }); agregados++; }
             }
           });
           saveState();
@@ -2830,144 +2711,73 @@
       event.target.value = '';
     }
 
-    // VISTA 5: EXPORTAR EXCEL (.XLSX)
-    function renderExportar() {
-      const sel = document.getElementById('exportAlcance');
-      const visibles = obtenerViajesVisibles();
-      sel.innerHTML = `<option value="TODOS">Todos los viajes visibles (${visibles.length})</option>` +
-        visibles.map(v => `<option value="${v.id}">Viaje ${v.numero} - ${v.origen} → ${v.destino} (${v.placaSnapshot})</option>`).join('');
-    }
-
-    function exportarExcel() {
-      if (!tienePermiso('exportar_excel')) {
-        showToast('No tienes permiso para exportar Excel.', 'warning');
-        return;
-      }
-      const alcance = document.getElementById('exportAlcance')?.value || 'TODOS';
-      const visibles = obtenerViajesVisibles();
-      const viajesExport = alcance === 'TODOS' ? visibles : visibles.filter(v => v.id === alcance);
-
-      const wb = XLSX.utils.book_new();
-      const resumen = viajesExport.map(v => {
-        const t = calcularTotalesViaje(v);
-        return {
-          viaje_id: v.id,
-          numero_viaje: v.numero,
-          fecha: v.fecha,
-          conductor: v.conductorNombre,
-          placa_snapshot: v.placaSnapshot,
-          origen: v.origen,
-          destino: v.destino,
-          empresa_nit: v.empresaNit,
-          empresa_nombre: v.empresaNombre,
-          valor_viaje: Number(v.valorViaje) || 0,
-          toneladas: v.toneladas,
-          total_anticipos: t.totalAnticipos,
-          total_combustible: t.totalCombustible,
-          cantidad_peajes: t.cantPeajes,
-          total_peajes: t.totalPeajes,
-          total_otros_gastos: t.totalOtros,
-          total_gastos: t.totalGastos,
-          saldo_neto: t.saldoNeto
-        };
-      });
-
-      const detalleGastos = [];
-      const remisiones = [];
-      const anticipos = [];
-
-      viajesExport.forEach(v => {
-        (v.combustible || []).forEach((c, idx) => {
-          detalleGastos.push({
-            gasto_id: `${v.id}-comb-${idx}`,
-            viaje_id: v.id,
-            numero_viaje: v.numero,
-            fecha_viaje: v.fecha,
-            placa: v.placaSnapshot,
-            tipo_soporte: 'COMBUSTIBLE',
-            num_factura: '',
-            tercero_nit: '',
-            tercero_nombre: 'Combustible',
-            concepto: 'Combustible',
-            descripcion: `Combustible (${c.galones} galones)`,
-            subtotal: c.valor,
-            iva: 0,
-            valor_total: c.valor
-          });
-        });
-        (v.gastos || []).forEach(g => {
-          detalleGastos.push({
-            gasto_id: g.id,
-            viaje_id: v.id,
-            numero_viaje: v.numero,
-            fecha_viaje: v.fecha,
-            placa: v.placaSnapshot,
-            tipo_soporte: g.conFactura ? 'CON_FACTURA' : 'SIN_FACTURA',
-            num_factura: g.numFactura,
-            tercero_nit: g.terceroNit,
-            tercero_nombre: g.terceroNombre,
-            concepto: g.concepto,
-            cantidad_peajes: g.cantidadPeajes || 0,
-            descripcion: g.descripcion,
-            subtotal: g.subtotal,
-            iva: g.iva,
-            valor_total: g.total
-          });
-        });
-        (v.remisiones || []).forEach((r, idx) => {
-          remisiones.push({ remision_id: `${v.id}-rem-${idx}`, viaje_id: v.id, numero_viaje: v.numero, numero_documento: r });
-        });
-        (v.anticipos || []).forEach((a, idx) => {
-          anticipos.push({ anticipo_id: `${v.id}-ant-${idx}`, viaje_id: v.id, numero_viaje: v.numero, fecha: a.fecha, valor: a.valor });
-        });
-      });
-
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumen), '1_Resumen_Viajes');
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detalleGastos), '2_Detalle_Gastos');
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(remisiones), '3_Remisiones');
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(anticipos), '4_Anticipos');
-
-      XLSX.writeFile(wb, `Liquidacion_Viajes_${new Date().toISOString().slice(0, 10)}.xlsx`);
-      showToast('Archivo Excel (.xlsx) exportado.');
-    }
-
-    // INICIALIZACIÓN
+    // FORMULARIO: SELECTS, MODO AGUA, EMPRESA Y TERCERO
     function poblarSelectsBase() {
       const dlCiudades = document.getElementById('ciudades-colombia');
-      if (dlCiudades) {
-        dlCiudades.innerHTML = CIUDADES_COLOMBIA.map(c => `<option value="${c}"></option>`).join('');
-      }
-      const dlTerceros = document.getElementById('terceros-list');
-      if (dlTerceros) {
-        dlTerceros.innerHTML = (state.terceros || []).map(t => `<option value="${t.nit} - ${t.nombre}"></option>`).join('');
-      }
+      if (dlCiudades) dlCiudades.innerHTML = CIUDADES_COLOMBIA.map(c => `<option value="${c}"></option>`).join('');
       const selCond = document.getElementById('f-conductor');
-      if (selCond) {
-        selCond.innerHTML = (state.conductores || []).map(c => `<option value="${c.id}">${c.nombre} (${c.placa})</option>`).join('');
+      if (selCond) selCond.innerHTML = (state.conductores || []).map(c => `<option value="${c.id}">${c.nombre} (${c.placa})</option>`).join('');
+      const dlPlacas = document.getElementById('placas-vehiculos');
+      if (dlPlacas) {
+        const placasUnicas = [...new Set((state.conductores || []).map(c => String(c.placa || '').trim().toUpperCase()).filter(Boolean))];
+        dlPlacas.innerHTML = placasUnicas.map(p => `<option value="${p}"></option>`).join('');
+      }
+      const selConcepto = document.getElementById('g-concepto');
+      if (selConcepto) {
+        const valActual = selConcepto.value;
+        const lista = obtenerConceptos();
+        selConcepto.innerHTML = lista.map(c => `<option value="${c}">${c}</option>`).join('');
+        if (lista.includes(valActual)) selConcepto.value = valActual;
+      }
+    }
+
+    function esConductorAgua(condId) {
+      const cond = (state.conductores || []).find(c => c.id === condId);
+      return Boolean(cond && cond.transportaAgua);
+    }
+
+    function aplicarModoAguaUI(condId) {
+      const esAgua = esConductorAgua(condId);
+      const origenInput = document.getElementById('f-origen');
+      const destinoInput = document.getElementById('f-destino');
+      const destinoLabel = document.getElementById('f-destino-label');
+      if (!origenInput || !destinoInput) return;
+      if (esAgua) {
+        origenInput.value = 'Parqueadero';
+        origenInput.readOnly = true;
+        origenInput.classList.add('bg-slate-100', 'text-slate-600', 'cursor-not-allowed');
+        if (destinoLabel) destinoLabel.textContent = 'Planta (Destino) *';
+        destinoInput.placeholder = 'Escribe o selecciona la planta...';
+        destinoInput.removeAttribute('list');
+      } else {
+        origenInput.readOnly = false;
+        origenInput.classList.remove('bg-slate-100', 'text-slate-600', 'cursor-not-allowed');
+        if (destinoLabel) destinoLabel.textContent = 'Destino *';
+        destinoInput.placeholder = 'Ciudad de destino';
+        destinoInput.setAttribute('list', 'ciudades-colombia');
       }
     }
 
     function onConductorChange() {
       const condId = document.getElementById('f-conductor').value;
       const cond = (state.conductores || []).find(c => c.id === condId);
-      if (cond) {
-        document.getElementById('f-placa').value = cond.placa || '';
-      }
+      if (cond) document.getElementById('f-placa').value = cond.placa || '';
+      aplicarModoAguaUI(condId);
     }
 
     function buscarCiudadEnForm(campo) {
       const input = document.getElementById(`f-${campo}`);
       const box = document.getElementById(`${campo}-results`);
       if (!input || !box) return;
+      const condId = document.getElementById('f-conductor')?.value;
+      const esAgua = esConductorAgua(condId);
+      if (campo === 'origen' && esAgua) { box.classList.add('hidden'); return; }
       const q = input.value.trim().toLowerCase();
-      const matches = CIUDADES_COLOMBIA.filter(c => c.toLowerCase().includes(q)).slice(0, 8);
-      if (matches.length === 0) {
-        box.classList.add('hidden');
-        return;
-      }
+      const fuente = (campo === 'destino' && esAgua) ? (state.plantas || []) : CIUDADES_COLOMBIA;
+      const matches = fuente.filter(c => c.toLowerCase().includes(q)).slice(0, 8);
+      if (matches.length === 0) { box.classList.add('hidden'); return; }
       box.innerHTML = matches.map(c => `
-        <button type="button" onmousedown="document.getElementById('f-${campo}').value='${c.replace(/'/g, "\\'")}'; document.getElementById('${campo}-results').classList.add('hidden');" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 border-b border-slate-100 last:border-0">${c}</button>
-      `).join('');
+        <button type="button" onmousedown="document.getElementById('f-${campo}').value='${c.replace(/'/g, "\\'")}'; document.getElementById('${campo}-results').classList.add('hidden');" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 border-b border-slate-100 last:border-0">${c}</button>`).join('');
       box.classList.remove('hidden');
     }
 
@@ -2977,11 +2787,7 @@
       const notFound = document.getElementById('empresa-not-found');
       if (!input || !box) return;
       const q = input.value.trim().toLowerCase();
-      if (!q) {
-        box.classList.add('hidden');
-        notFound.classList.add('hidden');
-        return;
-      }
+      if (!q) { box.classList.add('hidden'); notFound.classList.add('hidden'); return; }
       const matches = (state.empresas || []).filter(e =>
         String(e.nombre || '').toLowerCase().includes(q) || String(e.nit || '').toLowerCase().includes(q)
       ).slice(0, 8);
@@ -2996,32 +2802,32 @@
       box.innerHTML = matches.map(e => `
         <button type="button" onmousedown="seleccionarEmpresa('${String(e.nit).replace(/'/g, "\\'")}', '${String(e.nombre).replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 border-b border-slate-100 last:border-0">
           <span class="font-bold text-slate-900">${e.nombre}</span> <span class="text-slate-400">(${e.nit})</span>
-        </button>
-      `).join('');
+        </button>`).join('');
       box.classList.remove('hidden');
     }
 
     function seleccionarEmpresa(nit, nombre) {
       document.getElementById('f-empresa-nit').value = nit;
       document.getElementById('f-empresa-nombre').value = nombre;
-      document.getElementById('f-empresa-search').value = '';
+      const sInput = document.getElementById('f-empresa-search');
+      if (sInput) sInput.value = nit ? `${nombre} (${nit})` : nombre;
       document.getElementById('empresa-results').classList.add('hidden');
       document.getElementById('empresa-not-found').classList.add('hidden');
-      document.getElementById('empresa-selected-text').textContent = `${nombre} (${nit})`;
-      document.getElementById('empresa-selected-badge').classList.remove('hidden');
+      const clr = document.getElementById('empresa-clear-btn');
+      if (clr) clr.classList.remove('hidden');
     }
 
     function limpiarEmpresaSeleccionada() {
       document.getElementById('f-empresa-nit').value = '';
       document.getElementById('f-empresa-nombre').value = '';
-      document.getElementById('empresa-selected-badge').classList.add('hidden');
+      const sInput = document.getElementById('f-empresa-search');
+      if (sInput) sInput.value = '';
+      const clr = document.getElementById('empresa-clear-btn');
+      if (clr) clr.classList.add('hidden');
     }
 
     function abrirModalNuevaEmpresa() {
-      if (currentUser?.rol !== 'ADMIN') {
-        showToast('Solo el administrador puede registrar nuevas empresas o terceros.', 'warning');
-        return;
-      }
+      if (currentUser?.rol !== 'ADMIN') { showToast('Solo el administrador puede registrar nuevas empresas o terceros.', 'warning'); return; }
       document.getElementById('me-nit').value = '';
       document.getElementById('me-nombre').value = document.getElementById('f-empresa-search').value.trim();
       document.getElementById('modal-empresa').classList.remove('hidden');
@@ -3034,14 +2840,8 @@
     function guardarEmpresaDesdeModal() {
       const nit = document.getElementById('me-nit').value.trim();
       const nombre = document.getElementById('me-nombre').value.trim();
-      if (!nit || !nombre) {
-        showToast('Completa NIT y razón social.', 'warning');
-        return;
-      }
-      if (!state.empresas.some(e => e.nit === nit)) {
-        state.empresas.push({ nit, nombre });
-        saveState();
-      }
+      if (!nit || !nombre) { showToast('Completa NIT y razón social.', 'warning'); return; }
+      if (!state.empresas.some(e => e.nit === nit)) { state.empresas.push({ nit, nombre }); saveState(); }
       seleccionarEmpresa(nit, nombre);
       cerrarModalEmpresa();
       showToast('Empresa registrada.');
@@ -3053,8 +2853,7 @@
       div.className = 'flex items-center gap-2';
       div.innerHTML = `
         <input type="text" value="${val}" placeholder="N° Remisión o folio" class="f-remision-input flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-        <button type="button" onclick="this.parentElement.remove()" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
-      `;
+        <button type="button" onclick="this.parentElement.remove()" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`;
       cont.appendChild(div);
     }
 
@@ -3065,8 +2864,7 @@
       div.innerHTML = `
         <input type="date" value="${fecha || new Date().toISOString().slice(0,10)}" class="f-anticipo-fecha w-36 rounded-xl border border-slate-300 px-2 py-2 text-xs bg-white" />
         <input type="text" inputmode="numeric" value="${val ? '$' + fmtCOP(val) : ''}" oninput="formatearInputMoneda(this); recalcularResumenForm();" placeholder="$0" class="f-anticipo-valor flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
-        <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
-      `;
+        <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`;
       cont.appendChild(div);
     }
 
@@ -3078,8 +2876,7 @@
       div.innerHTML = `
         <input type="number" step="0.01" value="${gal}" placeholder="Gal." class="f-comb-gal w-20 rounded-xl border border-slate-300 px-2.5 py-2 text-xs" />
         <input type="text" inputmode="numeric" value="${val ? '$' + fmtCOP(val) : ''}" oninput="formatearInputMoneda(this); recalcularResumenForm();" placeholder="$0" class="f-comb-val flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
-        <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
-      `;
+        <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`;
       cont.appendChild(div);
     }
 
@@ -3088,18 +2885,65 @@
       const bCon = document.getElementById('btn-tipo-con');
       const bSin = document.getElementById('btn-tipo-sin');
       const fInput = document.getElementById('g-factura');
+      const tInput = document.getElementById('g-tercero');
+      const tClear = document.getElementById('tercero-clear-btn');
       if (conFac) {
         bCon.className = 'px-2.5 py-1 rounded-md bg-white text-blue-900 shadow-sm';
         bSin.className = 'px-2.5 py-1 rounded-md text-slate-600';
         fInput.placeholder = 'N° Factura *';
         fInput.disabled = false;
+        tInput.disabled = false;
+        tInput.classList.remove('bg-slate-100', 'cursor-not-allowed', 'text-slate-500');
+        limpiarTerceroSeleccionado();
       } else {
         bSin.className = 'px-2.5 py-1 rounded-md bg-white text-amber-800 shadow-sm';
         bCon.className = 'px-2.5 py-1 rounded-md text-slate-600';
         fInput.value = '0';
         fInput.placeholder = 'Sin factura';
         fInput.disabled = true;
+        seleccionarTercero('222222222', 'Cuantías Menores / Sin Factura');
+        tInput.disabled = true;
+        tInput.classList.add('bg-slate-100', 'cursor-not-allowed', 'text-slate-500');
+        if (tClear) tClear.classList.add('hidden');
       }
+    }
+
+    function buscarTerceroEnForm() {
+      if (!formConFactura) return;
+      const input = document.getElementById('g-tercero');
+      const box = document.getElementById('tercero-results');
+      if (!input || !box) return;
+      const q = input.value.trim().toLowerCase();
+      if (!q) { box.classList.add('hidden'); return; }
+      const matches = (state.terceros || []).filter(t =>
+        String(t.nombre || '').toLowerCase().includes(q) || String(t.nit || '').toLowerCase().includes(q)
+      ).slice(0, 8);
+      if (matches.length === 0) { box.classList.add('hidden'); return; }
+      box.innerHTML = matches.map(t => `
+        <button type="button" onmousedown="seleccionarTercero('${String(t.nit).replace(/'/g, "\\'")}', '${String(t.nombre).replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 border-b border-slate-100 last:border-0">
+          <span class="font-bold text-slate-900">${t.nombre}</span> <span class="text-slate-400">(${t.nit})</span>
+        </button>`).join('');
+      box.classList.remove('hidden');
+    }
+
+    function seleccionarTercero(nit, nombre) {
+      document.getElementById('g-tercero-nit').value = nit;
+      document.getElementById('g-tercero-nombre').value = nombre;
+      const tInput = document.getElementById('g-tercero');
+      if (tInput) tInput.value = `${nit} - ${nombre}`;
+      document.getElementById('tercero-results').classList.add('hidden');
+      const tClear = document.getElementById('tercero-clear-btn');
+      if (tClear && formConFactura) tClear.classList.remove('hidden');
+    }
+
+    function limpiarTerceroSeleccionado() {
+      if (!formConFactura) return;
+      document.getElementById('g-tercero-nit').value = '';
+      document.getElementById('g-tercero-nombre').value = '';
+      const tInput = document.getElementById('g-tercero');
+      if (tInput) tInput.value = '';
+      const tClear = document.getElementById('tercero-clear-btn');
+      if (tClear) tClear.classList.add('hidden');
     }
 
     function onConceptoGastoChange() {
@@ -3131,35 +2975,22 @@
     function agregarGastoALista() {
       const concepto = document.getElementById('g-concepto').value;
       const numFactura = formConFactura ? document.getElementById('g-factura').value.trim() : '0';
-      const terceroRaw = document.getElementById('g-tercero').value.trim();
+      const tNit = formConFactura ? (document.getElementById('g-tercero-nit').value.trim() || '222222222') : '222222222';
+      const tNom = formConFactura ? (document.getElementById('g-tercero-nombre').value.trim() || document.getElementById('g-tercero').value.trim() || 'Cuantías Menores') : 'Cuantías Menores / Sin Factura';
       const descripcion = document.getElementById('g-descripcion').value.trim() || concepto;
       const subtotal = parseCOP(document.getElementById('g-subtotal').value);
       const iva = parseCOP(document.getElementById('g-iva').value);
       const total = parseCOP(document.getElementById('g-total').value) || (subtotal + iva);
+      if (total <= 0) { showToast('Ingresa el valor total del gasto.', 'warning'); return; }
 
-      if (total <= 0) {
-        showToast('Ingresa el valor total del gasto.', 'warning');
-        return;
-      }
-
-      const [tNit, ...tNomParts] = terceroRaw.split(' - ');
       formGastosTemp.push({
-        id: 'g-' + Date.now(),
-        conFactura: formConFactura,
-        numFactura: numFactura || '0',
-        concepto,
-        cantidadPeajes: concepto === 'Peaje' ? 1 : 0,
-        descripcion,
-        terceroNit: tNit || '222222222',
-        terceroNombre: tNomParts.join(' - ') || (terceroRaw || 'Cuantías Menores'),
-        subtotal: subtotal || total,
-        iva,
-        total,
-        foto: formFotoBase64 || ''
+        id: 'g-' + Date.now(), conFactura: formConFactura, numFactura: numFactura || '0',
+        concepto, cantidadPeajes: concepto === 'Peaje' ? 1 : 0, descripcion,
+        terceroNit: tNit, terceroNombre: tNom, subtotal: subtotal || total, iva, total, foto: formFotoBase64 || ''
       });
 
       document.getElementById('g-factura').value = formConFactura ? '' : '0';
-      document.getElementById('g-tercero').value = '';
+      if (formConFactura) limpiarTerceroSeleccionado();
       document.getElementById('g-descripcion').value = '';
       document.getElementById('g-subtotal').value = '';
       document.getElementById('g-iva').value = '$0';
@@ -3176,19 +3007,17 @@
       const tot = formGastosTemp.reduce((a, g) => a + (Number(g.total) || 0), 0);
       const badge = document.getElementById('form-total-gastos-badge');
       if (badge) badge.textContent = `$ ${fmtCOP(tot)}`;
-
       list.innerHTML = formGastosTemp.map((g, idx) => `
         <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200 flex items-center justify-between gap-2 text-xs">
           <div class="min-w-0">
             <p class="font-bold text-slate-800 truncate">${g.concepto} • ${g.descripcion}</p>
-            <p class="text-[10px] text-slate-500">${g.conFactura ? 'Fac: ' + g.numFactura : 'Sin factura'}</p>
+            <p class="text-[10px] text-slate-500">${g.conFactura ? 'Fac: ' + g.numFactura : 'Sin factura'} • ${g.terceroNit}</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span class="font-extrabold text-amber-700">$${fmtCOP(g.total)}</span>
             <button type="button" onclick="formGastosTemp.splice(${idx},1); renderGastosAgregados(); recalcularResumenForm();" class="text-red-500 font-bold"><i class="fa-solid fa-trash"></i></button>
           </div>
-        </div>
-      `).join('');
+        </div>`).join('');
     }
 
     function abrirFormularioNuevo() {
@@ -3200,22 +3029,30 @@
       document.getElementById('f-origen').value = '';
       document.getElementById('f-destino').value = '';
       limpiarEmpresaSeleccionada();
-      document.getElementById('f-empresa-search').value = '';
+
+      const valWrap = document.getElementById('valor-viaje-wrapper');
+      if (valWrap) valWrap.classList.toggle('hidden', currentUser?.rol !== 'ADMIN');
       const valInput = document.getElementById('f-valor-viaje');
       valInput.value = '';
-      valInput.readOnly = false;
-      valInput.classList.remove('bg-slate-100', 'cursor-not-allowed');
       document.getElementById('f-toneladas').value = '';
 
       const selCond = document.getElementById('f-conductor');
+      const inpPlaca = document.getElementById('f-placa');
       if (currentUser && currentUser.rol === 'CONDUCTOR' && currentUser.conductorId) {
         selCond.value = currentUser.conductorId;
         selCond.disabled = true;
+        selCond.classList.add('bg-slate-100', 'text-slate-600', 'cursor-not-allowed');
+        inpPlaca.readOnly = true;
+        inpPlaca.classList.add('bg-slate-100', 'text-slate-600', 'cursor-not-allowed');
       } else {
         selCond.disabled = false;
+        selCond.classList.remove('bg-slate-100', 'text-slate-600', 'cursor-not-allowed');
+        inpPlaca.readOnly = false;
+        inpPlaca.classList.remove('bg-slate-100', 'text-slate-600', 'cursor-not-allowed');
         if (adminSelectedConductorId) selCond.value = adminSelectedConductorId;
       }
       onConductorChange();
+      setTipoFactura(true);
 
       document.getElementById('remisiones-container').innerHTML = '';
       document.getElementById('anticipos-container').innerHTML = '';
@@ -3237,34 +3074,38 @@
       document.getElementById('f-id').value = v.id;
       document.getElementById('f-numero').value = v.numero || '';
       document.getElementById('f-fecha').value = v.fecha || '';
-      document.getElementById('f-conductor').value = v.conductorId || '';
-      document.getElementById('f-conductor').disabled = (currentUser && currentUser.rol === 'CONDUCTOR');
-      document.getElementById('f-placa').value = v.placaSnapshot || '';
+      const esCond = Boolean(currentUser && currentUser.rol === 'CONDUCTOR');
+      const selCond = document.getElementById('f-conductor');
+      const inpPlaca = document.getElementById('f-placa');
+      selCond.value = v.conductorId || '';
+      selCond.disabled = esCond;
+      selCond.classList.toggle('bg-slate-100', esCond);
+      selCond.classList.toggle('text-slate-600', esCond);
+      selCond.classList.toggle('cursor-not-allowed', esCond);
+      inpPlaca.value = v.placaSnapshot || '';
+      inpPlaca.readOnly = esCond;
+      inpPlaca.classList.toggle('bg-slate-100', esCond);
+      inpPlaca.classList.toggle('text-slate-600', esCond);
+      inpPlaca.classList.toggle('cursor-not-allowed', esCond);
       document.getElementById('f-origen').value = v.origen || '';
       document.getElementById('f-destino').value = v.destino || '';
-      if (v.empresaNombre) {
-        seleccionarEmpresa(v.empresaNit || '', v.empresaNombre);
-      } else {
-        limpiarEmpresaSeleccionada();
-      }
-      const valInput = document.getElementById('f-valor-viaje');
-      valInput.value = v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '';
-      const bloquearValor = Boolean(v.pagado && currentUser && currentUser.rol === 'CONDUCTOR');
-      valInput.readOnly = bloquearValor;
-      valInput.classList.toggle('bg-slate-100', bloquearValor);
-      valInput.classList.toggle('cursor-not-allowed', bloquearValor);
+      aplicarModoAguaUI(v.conductorId);
+      if (v.empresaNombre) seleccionarEmpresa(v.empresaNit || '', v.empresaNombre); else limpiarEmpresaSeleccionada();
+
+      const valWrap = document.getElementById('valor-viaje-wrapper');
+      if (valWrap) valWrap.classList.toggle('hidden', currentUser?.rol !== 'ADMIN');
+      document.getElementById('f-valor-viaje').value = v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '';
       document.getElementById('f-toneladas').value = v.toneladas || '';
 
       document.getElementById('remisiones-container').innerHTML = '';
       (v.remisiones && v.remisiones.length ? v.remisiones : ['']).forEach(r => agregarFilaRemision(r));
-
       document.getElementById('anticipos-container').innerHTML = '';
       (v.anticipos && v.anticipos.length ? v.anticipos : [{ fecha: v.fecha, valor: '' }]).forEach(a => agregarFilaAnticipo(a.fecha, a.valor));
-
       document.getElementById('combustible-container').innerHTML = '';
       (v.combustible && v.combustible.length ? v.combustible : [{ galones: '', valor: '' }]).forEach(c => agregarFilaCombustible(c.galones, c.valor, c.foto || ''));
 
       formGastosTemp = JSON.parse(JSON.stringify(v.gastos || []));
+      setTipoFactura(true);
       renderGastosAgregados();
       recalcularResumenForm();
       irAVista('form');
@@ -3286,19 +3127,14 @@
       if (!cond) return;
       document.getElementById('usrNombre').value = cond.nombre || '';
       const base = String(cond.nombre || 'user').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').slice(0, 7) || 'user';
-      const num = Math.floor(100 + Math.random() * 900);
-      document.getElementById('usrLogin').value = `${base}${num}`;
+      document.getElementById('usrLogin').value = `${base}${Math.floor(100 + Math.random() * 900)}`;
     }
 
     window.onload = function () {
       const savedUserId = localStorage.getItem(SESSION_KEY);
       if (savedUserId) {
         const u = (state.usuarios || []).find(x => x.id === savedUserId);
-        if (u) {
-          currentUser = u;
-          aplicarSesionUI();
-          return;
-        }
+        if (u) { currentUser = u; aplicarSesionUI(); return; }
       }
       document.getElementById('view-login').classList.remove('hidden');
       document.getElementById('app-shell').classList.add('hidden');
@@ -3364,7 +3200,6 @@
       try {
         await signInAnonymously(auth);
         isCloudReady = true;
-
         onSnapshot(
           STATE_DOC_REF,
           (snap) => {
@@ -3384,16 +3219,13 @@
                       localStorage.setItem(SESSION_KEY, updatedUser.id);
                       const infoEl = document.getElementById('headerUsuarioInfo');
                       if (infoEl) infoEl.textContent = `${currentUser.nombre} • ${currentUser.rol}`;
+                      actualizarAvatarHeader();
                       const navCat = document.getElementById('nav-catalogos');
                       if (navCat) navCat.classList.toggle('hidden', currentUser.rol !== 'ADMIN');
                     }
                     renderInicio();
-                    if (!document.getElementById('view-catalogos').classList.contains('hidden')) {
-                      renderCatalogos();
-                    }
-                    if (!document.getElementById('view-liquidado').classList.contains('hidden')) {
-                      renderLiquidadosConductor();
-                    }
+                    if (!document.getElementById('view-catalogos').classList.contains('hidden')) renderCatalogos();
+                    if (!document.getElementById('view-liquidado').classList.contains('hidden')) renderLiquidadosConductor();
                     poblarSelectsBase();
                   }
                 } catch (e) {
