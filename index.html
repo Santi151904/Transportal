@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TransportaApp - Liquidación de Viajes</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Iconos FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- SheetJS (Exportación a Excel .xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- html2canvas (Exportación de comprobante a imagen PNG) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0f172a;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .ficha-papel {
+      background: #f8fafc;
+      color: #0f172a;
+      position: relative;
+      border: 1.5px solid #334155;
+    }
+    .ficha-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0.08;
+      z-index: 0;
+    }
+    .ficha-line-input {
+      border-bottom: 1.5px solid #334155;
+      min-height: 20px;
+      padding: 0 4px;
+      font-weight: 700;
+    }
+    .ficha-table th,
+    .ficha-table td {
+      border: 1px solid #334155;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- Contenedor Toast (sin alert) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- PANTALLA DE INICIO DE SESIÓN (LOGIN) -->
+  <div id="view-login" class="min-h-screen w-full max-w-md mx-auto bg-slate-900 text-white flex flex-col justify-center p-6 relative shadow-2xl">
+    <div class="space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-lg shadow-amber-500/20">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 17h4V5H2v12h3"/>
+            <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5"/>
+            <path d="M14 17h1"/>
+            <circle cx="7.5" cy="17.5" r="2.5"/>
+            <circle cx="17.5" cy="17.5" r="2.5"/>
+          </svg>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight">TRANSPORTA</h1>
+        <p class="text-xs text-slate-400 font-medium">Control interno y liquidación de viajes • Offline-first</p>
+      </div>
+
+      <form onsubmit="iniciarSesion(event)" class="bg-slate-800/80 border border-slate-700 rounded-2xl p-5 space-y-4 shadow-xl">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Usuario</label>
+          <input type="text" id="loginUsuario" required autocomplete="username" placeholder="Ej. admin o stevens" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-3 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Contraseña</label>
+          <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-3 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none" />
+        </div>
+        <p id="loginError" class="hidden text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2 text-center"></p>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/20 transition active:scale-[0.99]">
+          Iniciar sesión
+        </button>
+      </form>
+
+      <div class="bg-slate-800/40 border border-slate-700/70 rounded-2xl p-4 space-y-2">
+        <p class="text-[11px] uppercase tracking-wider font-bold text-slate-400 text-center">Credenciales de prueba</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="autocompletarLogin('admin', 'admin123')" class="text-left p-2.5 rounded-xl bg-slate-900/70 border border-slate-700 hover:border-amber-500/60 transition">
+            <p class="text-[11px] font-extrabold text-amber-400">ADMIN</p>
+            <p class="text-[10px] text-slate-300 mt-0.5">Usr: <strong>admin</strong></p>
+            <p class="text-[10px] text-slate-300">Pass: <strong>admin123</strong></p>
+          </button>
+          <button type="button" onclick="autocompletarLogin('stevens', '1234')" class="text-left p-2.5 rounded-xl bg-slate-900/70 border border-slate-700 hover:border-emerald-500/60 transition">
+            <p class="text-[11px] font-extrabold text-emerald-400">CONDUCTOR</p>
+            <p class="text-[10px] text-slate-300 mt-0.5">Usr: <strong>stevens</strong></p>
+            <p class="text-[10px] text-slate-300">Pass: <strong>1234</strong></p>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTENEDOR PRINCIPAL MÓVIL-FIRST -->
+  <div id="app-shell" class="hidden min-h-screen w-full max-w-md mx-auto bg-slate-100 flex flex-col relative shadow-xl border-x border-slate-200/80">
+
+    <!-- HEADER SUPERIOR -->
+    <header class="bg-slate-900 text-white px-4 pt-4 pb-3 sticky top-0 z-30 shadow-md">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-inner shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 17h4V5H2v12h3"/>
+              <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5"/>
+              <path d="M14 17h1"/>
+              <circle cx="7.5" cy="17.5" r="2.5"/>
+              <circle cx="17.5" cy="17.5" r="2.5"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-extrabold tracking-tight leading-none">TRANSPORTA</h1>
+            <p class="text-[11px] text-slate-300 font-medium mt-0.5 truncate" id="headerUsuarioInfo">Usuario</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="hidden sm:flex items-center gap-1 bg-slate-800/90 border border-slate-700 px-2 py-1 rounded-full">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span class="text-[10px] font-semibold text-emerald-300 whitespace-nowrap">Offline</span>
+          </div>
+          <button onclick="cerrarSesion()" title="Cerrar sesión" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-red-600 border border-slate-700 text-[11px] font-bold text-slate-200 hover:text-white transition flex items-center gap-1">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            Salir
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENIDO DINÁMICO -->
+    <main class="flex-1 p-4 pb-24 space-y-4">
+
+      <!-- ========================================================= -->
+      <!-- VISTA 1: INICIO (SOLO LISTA DE VIAJES + CTA)              -->
+      <!-- ========================================================= -->
+      <section id="view-inicio" class="space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Viajes del periodo</h2>
+            <p class="text-[11px] text-slate-500">
+              <span id="statViajesCount">0</span> viajes • Total gastos: <strong id="statTotalGastos" class="text-amber-600">$ 0</strong>
+            </p>
+          </div>
+          <button id="btnCtaRegistrar" onclick="abrirFormularioNuevo()" class="py-2.5 px-3.5 bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-950 font-extrabold text-xs rounded-xl shadow-sm flex items-center gap-1.5 transition shrink-0">
+            <i class="fa-solid fa-plus"></i>
+            <span>Registrar viaje</span>
+          </button>
+        </div>
+
+        <div id="listaViajes" class="space-y-3"></div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 2: NUEVO / EDITAR VIAJE                             -->
+      <!-- ========================================================= -->
+      <section id="view-form" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <button onclick="irAVista('inicio')" class="flex items-center gap-1 text-slate-600 font-semibold text-sm hover:text-slate-900">
+            <i class="fa-solid fa-chevron-left text-xs"></i>
+            Volver
+          </button>
+          <h2 id="form-title" class="text-sm font-extrabold text-slate-900">Registrar Viaje</h2>
+          <div class="w-12"></div>
+        </div>
+
+        <form id="form-viaje" onsubmit="event.preventDefault(); guardarViaje();" class="space-y-4">
+          <input type="hidden" id="f-id" />
+
+          <!-- BLOQUE 1: DATOS GENERALES -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3.5">
+            <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+              <span class="w-5 h-5 rounded-md bg-slate-900 text-amber-400 flex items-center justify-center text-[10px] font-bold">1</span>
+              <h3 class="text-sm font-bold text-slate-800">Datos Generales</h3>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de viaje *</label>
+                <input type="date" id="f-fecha" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">N° de viaje *</label>
+                <input type="text" id="f-numero" required placeholder="Ej: 1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-600">Conductor *</label>
+                </div>
+                <select id="f-conductor" onchange="onConductorChange()" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Placa (Snapshot histórico) *</label>
+                <input type="text" id="f-placa" required placeholder="SON534" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold uppercase bg-slate-50 focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Origen *</label>
+                <input type="text" id="f-origen" list="ciudades-colombia" required placeholder="Buscar ciudad..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Destino *</label>
+                <input type="text" id="f-destino" list="ciudades-colombia" required placeholder="Buscar ciudad..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+              </div>
+            </div>
+            <datalist id="ciudades-colombia"></datalist>
+
+            <!-- Empresa -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Empresa (Nombre o NIT) *</label>
+              <div class="relative">
+                <input type="text" id="f-empresa-search" oninput="buscarEmpresaEnForm()" placeholder="Escribe nombre o NIT..." autocomplete="off" class="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-2.5 text-xs"></i>
+              </div>
+              <input type="hidden" id="f-empresa-nit" />
+              <input type="hidden" id="f-empresa-nombre" />
+              <div id="empresa-results" class="hidden mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-40 overflow-y-auto divide-y divide-slate-100"></div>
+              <div id="empresa-not-found" class="hidden mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-2">
+                <span><i class="fa-solid fa-triangle-exclamation mr-1"></i>La empresa aún no está registrada</span>
+                <button type="button" onclick="abrirModalNuevaEmpresa()" class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white font-bold px-2.5 py-1 rounded-lg text-[11px]">
+                  + Registrar
+                </button>
+              </div>
+              <div id="empresa-selected-badge" class="hidden mt-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold flex items-center justify-between">
+                <span id="empresa-selected-text"></span>
+                <button type="button" onclick="limpiarEmpresaSeleccionada()" class="text-blue-600 hover:text-red-600"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Valor viaje (opcional)</label>
+                <input type="number" id="f-valor-viaje" min="0" step="any" placeholder="$ 0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Toneladas (opcional)</label>
+                <input type="text" id="f-toneladas" placeholder="Ej: 10 Ton" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- BLOQUE 2: MANIFIESTOS / REMISIONES -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-5 h-5 rounded-md bg-slate-900 text-amber-400 flex items-center justify-center text-[10px] font-bold">2</span>
+                <h3 class="text-sm font-bold text-slate-800">Manifiestos / Remisiones</h3>
+              </div>
+              <button type="button" onclick="agregarFilaRemision()" class="text-xs font-bold text-blue-800 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg">
+                + Agregar
+              </button>
+            </div>
+            <div id="remisiones-container" class="space-y-2"></div>
+          </div>
+
+          <!-- BLOQUE 3: ANTICIPOS -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-5 h-5 rounded-md bg-slate-900 text-amber-400 flex items-center justify-center text-[10px] font-bold">3</span>
+                <h3 class="text-sm font-bold text-slate-800">Anticipos</h3>
+              </div>
+              <button type="button" onclick="agregarFilaAnticipo()" class="text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg">
+                + Agregar
+              </button>
+            </div>
+            <div id="anticipos-container" class="space-y-2"></div>
+          </div>
+
+          <!-- BLOQUE 4: OTROS GASTOS DEL VIAJE (Combustible, Peajes y Gastos unificados) -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-5 h-5 rounded-md bg-slate-900 text-amber-400 flex items-center justify-center text-[10px] font-bold">4</span>
+                <h3 class="text-sm font-bold text-slate-800">Otros gastos del viaje</h3>
+              </div>
+              <span id="form-total-gastos-badge" class="text-xs font-extrabold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg">$ 0</span>
+            </div>
+
+            <!-- Combustible -->
+            <div class="space-y-2 pb-3 border-b border-slate-100">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-bold text-slate-700"><i class="fa-solid fa-gas-pump text-amber-600 mr-1"></i>Combustible</p>
+                <button type="button" onclick="agregarFilaCombustible()" class="text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-lg">+ Agregar</button>
+              </div>
+              <div id="combustible-container" class="space-y-2"></div>
+            </div>
+
+            <!-- Lista de gastos agregados -->
+            <div id="gastos-agregados-list" class="space-y-2"></div>
+
+            <!-- Sub-formulario para agregar gasto -->
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700">Agregar gasto (Con / Sin factura)</span>
+                <div class="flex bg-slate-200 p-0.5 rounded-lg text-[11px] font-bold">
+                  <button type="button" id="btn-tipo-con" onclick="setTipoFactura(true)" class="px-2.5 py-1 rounded-md bg-white text-blue-900 shadow-sm">Con factura</button>
+                  <button type="button" id="btn-tipo-sin" onclick="setTipoFactura(false)" class="px-2.5 py-1 rounded-md text-slate-600">Sin factura</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">N° Factura *</label>
+                  <input type="text" id="g-factura" placeholder="FE-1029" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Concepto *</label>
+                  <select id="g-concepto" onchange="onConceptoGastoChange()" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none">
+                    <option value="Peaje">Peaje</option>
+                    <option value="Parqueadero">Parqueadero</option>
+                    <option value="Alimentación">Alimentación</option>
+                    <option value="Cargue / Descargue">Cargue / Descargue</option>
+                    <option value="Mantenimiento / Reparación">Mantenimiento / Reparación</option>
+                    <option value="Hotel / Alojamiento">Hotel / Alojamiento</option>
+                    <option value="Otro">Otro</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="g-peajes-wrapper" class="bg-blue-50 border border-blue-200 rounded-lg p-2 flex items-center justify-between gap-2">
+                <label class="text-[11px] font-bold text-blue-900">Cantidad de peajes:</label>
+                <input type="number" id="g-cantidad-peajes" min="1" value="1" class="w-20 rounded-lg border border-blue-300 px-2 py-1 text-xs font-bold text-center bg-white" />
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Descripción (visible en comprobante) *</label>
+                <input type="text" id="g-descripcion" placeholder="Ej: Parqueadero nocturno Calarcá" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Tercero (NIT / Nombre) *</label>
+                <input type="text" id="g-tercero" list="terceros-list" placeholder="Buscar tercero..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <datalist id="terceros-list"></datalist>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Subtotal *</label>
+                  <input type="number" id="g-subtotal" min="0" step="any" oninput="recalcularTotalGasto()" placeholder="0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">IVA</label>
+                  <input type="number" id="g-iva" min="0" step="any" value="0" oninput="recalcularTotalGasto()" placeholder="0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Total *</label>
+                  <input type="number" id="g-total" min="0" step="any" placeholder="0" class="w-full rounded-lg border border-blue-400 px-2 py-1.5 text-xs font-bold bg-blue-50 text-blue-900" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Foto soporte / evidencia (opcional)</label>
+                <div class="flex items-center gap-2">
+                  <input type="file" id="g-foto" accept="image/*" capture="environment" onchange="previewFotoGasto(event)" class="text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 w-full" />
+                  <img id="g-foto-preview" class="hidden w-10 h-10 object-cover rounded-lg border border-slate-300" alt="Vista previa" />
+                </div>
+              </div>
+
+              <button type="button" onclick="agregarGastoALista()" class="w-full py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-plus"></i> Agregar este gasto
+              </button>
+            </div>
+          </div>
+
+          <!-- RESUMEN FINANCIERO -->
+          <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-md space-y-1.5 text-sm">
+            <div class="flex justify-between text-slate-300 text-xs">
+              <span>Total Anticipos:</span>
+              <span id="res-anticipos" class="font-semibold">$ 0</span>
+            </div>
+            <div class="flex justify-between text-slate-300 text-xs">
+              <span>Combustible + Peajes + Otros Gastos:</span>
+              <span id="res-gastos" class="font-semibold">$ 0</span>
+            </div>
+            <div class="flex justify-between font-extrabold text-base pt-2 border-t border-slate-700">
+              <span>Saldo Neto:</span>
+              <span id="res-saldo" class="text-emerald-400">$ 0</span>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-2xl shadow-md text-sm flex items-center justify-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Guardar viaje
+          </button>
+        </form>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 3: VER VIAJE (FICHA / COMPROBANTE EXPORTABLE A PNG)  -->
+      <!-- ========================================================= -->
+      <section id="view-ver" class="hidden space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="irAVista('inicio')" class="text-slate-600 hover:text-slate-900 font-semibold text-xs flex items-center gap-1.5 py-1.5 px-3 rounded-xl bg-white border border-slate-200">
+            <i class="fa-solid fa-arrow-left"></i> Volver
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="btnVerEditar" onclick="editarViajeActual()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold px-3 py-2 rounded-xl shadow-sm flex items-center gap-1">
+              <i class="fa-solid fa-pen"></i> Editar
+            </button>
+            <button onclick="descargarFichaPNG()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm flex items-center gap-1.5">
+              <i class="fa-solid fa-download"></i> PNG
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto pb-2">
+          <div id="ficha-capture" class="ficha-papel mx-auto w-full min-w-[340px] max-w-[540px] p-4 rounded-sm shadow-md">
+            <div class="ficha-watermark">
+              <div class="text-4xl font-black italic tracking-widest text-slate-900">'RANSPORTA</div>
+              <svg viewBox="0 0 220 95" class="w-48 h-20 mt-2 stroke-slate-900 fill-none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M25 65 L25 45 L55 45 L65 25 L105 25 L105 65 Z" />
+                <path d="M105 32 L180 32 L180 65 L105 65" />
+                <line x1="15" y1="65" x2="190" y2="65" />
+                <circle cx="55" cy="70" r="10" />
+                <circle cx="150" cy="70" r="10" />
+                <line x1="125" y1="15" x2="125" y2="65" />
+                <line x1="115" y1="20" x2="135" y2="20" />
+              </svg>
+            </div>
+
+            <div class="relative z-10 text-[11px] sm:text-xs">
+              <div class="space-y-2 mb-4">
+                <div class="grid grid-cols-12 gap-2 items-end">
+                  <div class="col-span-7 flex items-end gap-1.5">
+                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">FECHA DE VIAJE:</span>
+                    <div id="v-fecha" class="ficha-line-input flex-1 text-center"></div>
+                  </div>
+                  <div class="col-span-5 flex items-end gap-1.5">
+                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">N° VIAJE</span>
+                    <div id="v-numero" class="ficha-line-input flex-1 text-center"></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 items-end">
+                  <div class="col-span-6 flex items-end gap-1">
+                    <span class="font-bold leading-tight text-[9px] sm:text-[10px]">MANIFIESTO /<br>REMISIÓN:</span>
+                    <div id="v-remisiones" class="ficha-line-input flex-1 truncate"></div>
+                  </div>
+                  <div class="col-span-6 flex items-end gap-1.5">
+                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">EMPRESA:</span>
+                    <div id="v-empresa" class="ficha-line-input flex-1 truncate"></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 items-end">
+                  <div class="col-span-5 flex items-end gap-1.5">
+                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">PLACA:</span>
+                    <div id="v-placa" class="ficha-line-input flex-1 text-center uppercase"></div>
+                  </div>
+                  <div class="col-span-7 flex items-end gap-1.5">
+                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">CONDUCTOR:</span>
+                    <div id="v-conductor" class="ficha-line-input flex-1 truncate"></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 items-end">
+                  <div class="col-span-6 flex items-end gap-1.5">
+                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">ORIGEN:</span>
+                    <div id="v-origen" class="ficha-line-input flex-1 truncate"></div>
+                  </div>
+                  <div class="col-span-6 flex items-end gap-1.5">
+                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">DESTINO:</span>
+                    <div id="v-destino" class="ficha-line-input flex-1 truncate"></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-12 gap-2 items-end">
+                  <div class="col-span-6 flex items-end gap-1.5">
+                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">VALOR VIAJE:</span>
+                    <div id="v-valor-viaje" class="ficha-line-input flex-1 text-right"></div>
+                  </div>
+                  <div class="col-span-6 flex items-end gap-1.5">
+                    <span class="font-bold whitespace-nowrap text-[10px] sm:text-[11px]">TONELADAS:</span>
+                    <div id="v-toneladas" class="ficha-line-input flex-1 text-center"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 mb-4">
+                <table class="ficha-table w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th colspan="2" class="bg-slate-200 py-1 text-center font-extrabold tracking-wide text-[11px]">ANTICIPOS</th>
+                    </tr>
+                  </thead>
+                  <tbody id="v-anticipos-body"></tbody>
+                </table>
+
+                <table class="ficha-table w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th colspan="2" class="bg-slate-200 py-1 text-center font-extrabold tracking-wide text-[11px]">COMBUSTIBLE</th>
+                    </tr>
+                  </thead>
+                  <tbody id="v-combustible-body"></tbody>
+                </table>
+              </div>
+
+              <table class="ficha-table w-full border-collapse">
+                <thead>
+                  <tr class="bg-slate-200">
+                    <th class="py-1.5 px-2 text-center font-extrabold text-[11px] w-[42%]">TOTAL GASTOS</th>
+                    <th class="py-1.5 px-2 text-center font-extrabold text-[11px] w-[28%]">
+                      PEAJES: <span id="v-peajes-cant" class="ml-1 inline-block min-w-[20px] border-b border-slate-700">0</span>
+                    </th>
+                    <th class="py-1.5 px-2 text-left font-extrabold text-[11px] w-[30%]">
+                      $ <span id="v-peajes-total">0</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="v-gastos-body"></tbody>
+                <tfoot>
+                  <tr class="bg-slate-100">
+                    <td colspan="2" class="py-2 px-3 text-right font-extrabold text-xs tracking-wide">TOTAL GASTOS</td>
+                    <td class="py-2 px-2 font-extrabold text-xs">$ <span id="v-total-gastos">0</span></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 4: CATÁLOGOS Y PERMISOS (EXCLUSIVO ADMIN)           -->
+      <!-- ========================================================= -->
+      <section id="view-catalogos" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-slate-900">Catálogos y Permisos</h2>
+          <span class="text-[11px] font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">Solo ADMIN</span>
+        </div>
+
+        <div class="flex gap-1.5 bg-slate-200/80 p-1 rounded-xl overflow-x-auto no-scrollbar">
+          <button onclick="cambiarTabCatalogo('conductores')" id="catTab-conductores" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition bg-white text-slate-900 shadow-sm">Conductores</button>
+          <button onclick="cambiarTabCatalogo('empresas')" id="catTab-empresas" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Empresas</button>
+          <button onclick="cambiarTabCatalogo('terceros')" id="catTab-terceros" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Terceros</button>
+          <button onclick="cambiarTabCatalogo('usuarios')" id="catTab-usuarios" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600">Usuarios / Permisos</button>
+        </div>
+
+        <div id="catImportBox" class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-bold text-slate-800">Importar desde Excel / CSV</p>
+            <p class="text-[11px] text-slate-500">Columnas: NIT, Nombre (o Placa)</p>
+          </div>
+          <label class="px-3 py-2 rounded-xl bg-slate-900 text-amber-400 text-xs font-bold cursor-pointer hover:bg-slate-800 whitespace-nowrap">
+            Subir archivo
+            <input type="file" accept=".xlsx,.xls,.csv" onchange="importarCatalogoExcel(event)" class="hidden" />
+          </label>
+        </div>
+
+        <div id="catFormContainer" class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2.5"></div>
+        <div id="catListaContainer" class="space-y-2"></div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 5: EXPORTAR EXCEL (.XLSX)                           -->
+      <!-- ========================================================= -->
+      <section id="view-exportar" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg">
+              <i class="fa-solid fa-file-excel"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Exportar Consolidado (.xlsx)</h2>
+              <p class="text-xs text-slate-500">4 hojas normalizadas para contabilidad</p>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Alcance de exportación</label>
+            <select id="exportAlcance" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-slate-50"></select>
+          </div>
+
+          <button onclick="exportarExcel()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2">
+            <i class="fa-solid fa-download"></i> Descargar Excel (.xlsx)
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- NAVEGACIÓN INFERIOR FIJA -->
+    <nav id="bottomNav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-slate-200 px-2 py-2 flex items-center justify-around gap-1 z-40 shadow-[0_-4px_15px_rgba(15,23,42,0.06)]">
+      <button onclick="irAVista('inicio')" id="nav-inicio" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-amber-600 font-bold transition">
+        <i class="fa-solid fa-house text-base"></i>
+        <span class="text-[10px] mt-0.5">Inicio</span>
+      </button>
+      <button onclick="abrirFormularioNuevo()" id="nav-form" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
+        <i class="fa-solid fa-circle-plus text-base"></i>
+        <span class="text-[10px] mt-0.5">Registrar</span>
+      </button>
+      <button onclick="irAVista('catalogos')" id="nav-catalogos" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
+        <i class="fa-solid fa-users-gear text-base"></i>
+        <span class="text-[10px] mt-0.5">Catálogos</span>
+      </button>
+      <button onclick="irAVista('exportar')" id="nav-exportar" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
+        <i class="fa-solid fa-file-excel text-base"></i>
+        <span class="text-[10px] mt-0.5">Exportar</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL DE CONFIRMACIÓN -->
+  <div id="modal-confirm" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-trash-can"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900" id="confirm-title">Eliminar viaje</h3>
+          <p class="text-xs text-slate-600 mt-1" id="confirm-msg">¿Seguro que deseas eliminar este registro?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="cerrarModalConfirm()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancelar</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RÁPIDO PARA CREAR EMPRESA -->
+  <div id="modal-empresa" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-3">
+      <h3 class="text-base font-bold text-slate-900">Registrar nueva empresa</h3>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">NIT *</label>
+        <input type="text" id="me-nit" placeholder="Ej: 900123456" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Razón social *</label>
+        <input type="text" id="me-nombre" placeholder="Ej: Arquiblock S.A.S." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="cerrarModalEmpresa()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100">Cancelar</button>
+        <button onclick="guardarEmpresaDesdeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-900">Guardar y usar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'transporta_app_state_v2';
+    const SESSION_KEY = 'transporta_session_user_id';
+
+    const PERMISOS_CATALOGO = [
+      { key: 'ver_todos_los_viajes', label: 'Ver todos los viajes' },
+      { key: 'crear_viajes', label: 'Crear viajes' },
+      { key: 'editar_viajes', label: 'Editar viajes' },
+      { key: 'eliminar_viajes', label: 'Eliminar viajes' },
+      { key: 'exportar_excel', label: 'Exportar Excel (.xlsx)' },
+      { key: 'ver_catalogos', label: 'Acceso a Catálogos' }
+    ];
+
+    const CIUDADES_COLOMBIA = [
+      'Bogotá D.C.', 'Medellín', 'Cali', 'Barranquilla', 'Cartagena', 'Cúcuta', 'Bucaramanga',
+      'Pereira', 'Santa Marta', 'Ibagué', 'Manizales', 'Armenia', 'Calarcá', 'Guataquí',
+      'Villavicencio', 'Neiva', 'Pasto', 'Montería', 'Valledupar', 'Popayán', 'Tunja'
+    ];
+
+    function crearEstadoInicial() {
+      return {
+        usuarios: [
+          {
+            id: 'u-admin',
+            nombre: 'Administrador General',
+            usuario: 'admin',
+            password: 'admin123',
+            rol: 'ADMIN',
+            conductorId: null,
+            permisos: {
+              ver_todos_los_viajes: true,
+              crear_viajes: true,
+              editar_viajes: true,
+              eliminar_viajes: true,
+              exportar_excel: true,
+              ver_catalogos: true
+            }
+          },
+          {
+            id: 'u-stevens',
+            nombre: 'Stevens Arias',
+            usuario: 'stevens',
+            password: '1234',
+            rol: 'CONDUCTOR',
+            conductorId: 'c1',
+            permisos: {
+              ver_todos_los_viajes: false,
+              crear_viajes: true,
+              editar_viajes: true,
+              eliminar_viajes: false,
+              exportar_excel: true,
+              ver_catalogos: false
+            }
+          }
+        ],
+        conductores: [
+          { id: 'c1', nombre: 'Stevens Arias', placa: 'SON534' },
+          { id: 'c2', nombre: 'Juan Pérez', placa: 'WKL821' },
+          { id: 'c3', nombre: 'Carlos Gómez', placa: 'TRN409' }
+        ],
+        empresas: [
+          { nit: '900123456', nombre: 'Arquiblock S.A.S.' }
+        ],
+        terceros: [
+          { nit: '222222222', nombre: 'Cuantías Menores / Sin Factura' },
+          { nit: '890111222', nombre: 'Parqueadero La 30' }
+        ],
+        viajes: [
+          {
+            id: 'v-1',
+            numero: '1',
+            fecha: '2026-08-12',
+            conductorId: 'c1',
+            conductorNombre: 'Stevens Arias',
+            placaSnapshot: 'SON534',
+            origen: 'Guataquí',
+            destino: 'Calarcá',
+            empresaNit: '900123456',
+            empresaNombre: 'Arquiblock S.A.S.',
+            valorViaje: '',
+            toneladas: '',
+            remisiones: ['RM-1001'],
+            anticipos: [{ fecha: '2026-08-12', valor: 1000000 }],
+            combustible: [{ galones: 48, valor: 700000 }],
+            gastos: [
+              {
+                id: 'g-1',
+                conFactura: false,
+                numFactura: '0',
+                concepto: 'Peaje',
+                cantidadPeajes: 4,
+                descripcion: 'Peajes ruta Guataquí - Calarcá',
+                terceroNit: '222222222',
+                terceroNombre: 'Cuantías Menores / Sin Factura',
+                subtotal: 180000,
+                iva: 0,
+                total: 180000,
+                foto: ''
+              },
+              {
+                id: 'g-2',
+                conFactura: true,
+                numFactura: 'FE-8821',
+                concepto: 'Parqueadero',
+                cantidadPeajes: 0,
+                descripcion: 'Parqueadero nocturno Calarcá',
+                terceroNit: '890111222',
+                terceroNombre: 'Parqueadero La 30',
+                subtotal: 45000,
+                iva: 0,
+                total: 45000,
+                foto: ''
+              },
+              {
+                id: 'g-3',
+                conFactura: false,
+                numFactura: '0',
+                concepto: 'Alimentación',
+                cantidadPeajes: 0,
+                descripcion: 'Alimentación viaje',
+                terceroNit: '222222222',
+                terceroNombre: 'Cuantías Menores / Sin Factura',
+                subtotal: 35000,
+                iva: 0,
+                total: 35000,
+                foto: ''
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let currentUser = null;
+    let formGastosTemp = [];
+    let formConFactura = true;
+    let formFotoBase64 = '';
+    let currentViewingViajeId = null;
+    let confirmCallback = null;
+    let tabCatalogoActual = 'conductores';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.warn('No se pudo leer localStorage, usando datos por defecto.', e);
+      }
+      return crearEstadoInicial();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Error al guardar localmente (espacio lleno).', 'error');
+      }
+    }
+
+    function fmtCOP(num) {
+      return (Number(num) || 0).toLocaleString('es-CO');
+    }
+
+    function fmtFechaCorta(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-');
+      return `${d}-${m}-${(y || '').slice(2)}`;
+    }
+
+    function calcularTotalesViaje(viaje) {
+      const totalAnticipos = (viaje.anticipos || []).reduce((acc, a) => acc + (Number(a.valor) || 0), 0);
+      const totalCombustible = (viaje.combustible || []).reduce((acc, c) => acc + (Number(c.valor) || 0), 0);
+      let totalPeajes = 0;
+      let cantPeajes = 0;
+      let totalOtros = 0;
+
+      (viaje.gastos || []).forEach(g => {
+        if (g.concepto === 'Peaje') {
+          totalPeajes += Number(g.total) || 0;
+          cantPeajes += Number(g.cantidadPeajes) || 1;
+        } else {
+          totalOtros += Number(g.total) || 0;
+        }
+      });
+
+      const totalGastos = totalCombustible + totalPeajes + totalOtros;
+      const saldoNeto = totalAnticipos - totalGastos;
+      return { totalAnticipos, totalCombustible, totalPeajes, cantPeajes, totalOtros, totalGastos, saldoNeto };
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-red-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-900';
+      const icon = type === 'error' ? 'fa-circle-exclamation' : type === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-check';
+      el.className = `${bg} text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 pointer-events-auto`;
+      el.innerHTML = `<i class="fa-solid ${icon}"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function openConfirm(title, msg, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      confirmCallback = onOk;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+      document.getElementById('confirm-ok-btn').onclick = () => {
+        cerrarModalConfirm();
+        if (confirmCallback) confirmCallback();
+      };
+    }
+
+    function cerrarModalConfirm() {
+      document.getElementById('modal-confirm').classList.add('hidden');
+    }
+
+    // AUTH & RBAC
+    function tienePermiso(permiso) {
+      if (!currentUser) return false;
+      if (currentUser.rol === 'ADMIN') return true;
+      return Boolean(currentUser.permisos && currentUser.permisos[permiso]);
+    }
+
+    function autocompletarLogin(u, p) {
+      document.getElementById('loginUsuario').value = u;
+      document.getElementById('loginPassword').value = p;
+      document.getElementById('loginError').classList.add('hidden');
+    }
+
+    function iniciarSesion(e) {
+      e.preventDefault();
+      const usr = document.getElementById('loginUsuario').value.trim().toLowerCase();
+      const pass = document.getElementById('loginPassword').value;
+      const errEl = document.getElementById('loginError');
+
+      const encontrado = (state.usuarios || []).find(
+        u => u.usuario.toLowerCase() === usr && u.password === pass
+      );
+
+      if (!encontrado) {
+        errEl.textContent = 'Usuario o contraseña incorrectos.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      currentUser = encontrado;
+      localStorage.setItem(SESSION_KEY, encontrado.id);
+      aplicarSesionUI();
+    }
+
+    function cerrarSesion() {
+      currentUser = null;
+      localStorage.removeItem(SESSION_KEY);
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('view-login').classList.remove('hidden');
+      document.getElementById('loginPassword').value = '';
+    }
+
+    function aplicarSesionUI() {
+      document.getElementById('view-login').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('headerUsuarioInfo').textContent = `${currentUser.nombre} • ${currentUser.rol}`;
+
+      document.getElementById('btnCtaRegistrar').classList.toggle('hidden', !tienePermiso('crear_viajes'));
+      document.getElementById('nav-form').classList.toggle('hidden', !tienePermiso('crear_viajes'));
+      document.getElementById('nav-exportar').classList.toggle('hidden', !tienePermiso('exportar_excel'));
+
+      const puedeCatalogos = currentUser.rol === 'ADMIN' && tienePermiso('ver_catalogos');
+      document.getElementById('nav-catalogos').classList.toggle('hidden', !puedeCatalogos);
+
+      poblarSelectsBase();
+      irAVista('inicio');
+    }
+
+    function abrirFormularioNuevo() {
+      if (!tienePermiso('crear_viajes')) {
+        showToast('No tienes permiso para crear viajes.', 'warning');
+        return;
+      }
+      openFormViaje();
+    }
+
+    function obtenerViajesVisibles() {
+      if (tienePermiso('ver_todos_los_viajes')) return state.viajes;
+      if (currentUser && currentUser.conductorId) {
+        return state.viajes.filter(v => v.conductorId === currentUser.conductorId);
+      }
+      return [];
+    }
+
+    function irAVista(vista) {
+      if (vista === 'catalogos' && (currentUser.rol !== 'ADMIN' || !tienePermiso('ver_catalogos'))) {
+        showToast('Acceso denegado: Catálogos es exclusivo del Administrador.', 'error');
+        return;
+      }
+      if (vista === 'form' && !tienePermiso('crear_viajes') && !document.getElementById('f-id').value) {
+        showToast('No tienes permiso para crear viajes.', 'warning');
+        return;
+      }
+      if (vista === 'exportar' && !tienePermiso('exportar_excel')) {
+        showToast('No tienes permiso para exportar Excel.', 'warning');
+        return;
+      }
+
+      ['inicio', 'form', 'ver', 'catalogos', 'exportar'].forEach(v => {
+        const el = document.getElementById('view-' + v);
+        if (el) el.classList.toggle('hidden', v !== vista);
+      });
+
+      ['inicio', 'form', 'catalogos', 'exportar'].forEach(n => {
+        const btn = document.getElementById('nav-' + n);
+        if (!btn) return;
+        const activo = (n === vista) || (vista === 'ver' && n === 'inicio');
+        btn.className = btn.className.replace(/text-amber-600 font-bold|text-slate-500 font-medium/g, '').trim() +
+          (activo ? ' text-amber-600 font-bold' : ' text-slate-500 font-medium');
+      });
+
+      if (vista === 'inicio') renderInicio();
+      if (vista === 'catalogos') renderCatalogos();
+      if (vista === 'exportar') renderExportar();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // VISTA 1: INICIO
+    function renderInicio() {
+      const lista = document.getElementById('listaViajes');
+      const countEl = document.getElementById('statViajesCount');
+      const totalEl = document.getElementById('statTotalGastos');
+      const viajesVisibles = obtenerViajesVisibles();
+
+      let sumaGastosPeriodo = 0;
+      countEl.textContent = viajesVisibles.length;
+
+      if (viajesVisibles.length === 0) {
+        totalEl.textContent = '$ 0';
+        lista.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 space-y-2">
+            <p class="text-sm font-bold text-slate-700">No hay viajes registrados en este periodo</p>
+            <p class="text-xs text-slate-500">${tienePermiso('crear_viajes') ? 'Presiona "Registrar viaje" para iniciar.' : 'Consulta con el administrador si necesitas permisos.'}</p>
+          </div>`;
+        return;
+      }
+
+      const puedeEditar = tienePermiso('editar_viajes');
+      const puedeEliminar = tienePermiso('eliminar_viajes');
+
+      lista.innerHTML = viajesVisibles.map(v => {
+        const tot = calcularTotalesViaje(v);
+        sumaGastosPeriodo += tot.totalGastos;
+        return `
+          <article class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:border-blue-300 transition space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-400 text-[11px] font-bold">Viaje ${v.numero}</span>
+                  <span class="text-xs font-semibold text-slate-500">${fmtFechaCorta(v.fecha)}</span>
+                </div>
+                <h3 class="text-sm font-extrabold text-slate-900 mt-1.5">
+                  ${v.origen} <i class="fa-solid fa-arrow-right text-amber-600 text-[11px] mx-1"></i> ${v.destino}
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  <i class="fa-solid fa-truck-front mr-1"></i><strong class="text-slate-700">${v.placaSnapshot}</strong>
+                  <span class="mx-1.5">•</span>
+                  ${v.conductorNombre}
+                </p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] font-semibold text-slate-400 uppercase">Total gastos</p>
+                <p class="text-sm font-extrabold text-slate-900">$ ${fmtCOP(tot.totalGastos)}</p>
+              </div>
+            </div>
+            <div class="grid ${puedeEditar && puedeEliminar ? 'grid-cols-3' : (puedeEditar || puedeEliminar ? 'grid-cols-2' : 'grid-cols-1')} gap-2 pt-2 border-t border-slate-100">
+              <button onclick="verViaje('${v.id}')" class="py-1.5 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold flex items-center justify-center gap-1">
+                <i class="fa-solid fa-file-invoice"></i> Ver
+              </button>
+              ${puedeEditar ? `<button onclick="openFormViaje('${v.id}')" class="py-1.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1">
+                <i class="fa-solid fa-pen"></i> Editar
+              </button>` : ''}
+              ${puedeEliminar ? `<button onclick="confirmarEliminarViaje('${v.id}', '${v.numero}')" class="py-1.5 px-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center justify-center gap-1">
+                <i class="fa-solid fa-trash"></i> Eliminar
+              </button>` : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      totalEl.textContent = `$ ${fmtCOP(sumaGastosPeriodo)}`;
+    }
+
+    function confirmarEliminarViaje(id, num) {
+      if (!tienePermiso('eliminar_viajes')) {
+        showToast('No tienes permiso para eliminar viajes.', 'warning');
+        return;
+      }
+      openConfirm(
+        `Eliminar Viaje ${num}`,
+        'Esta acción eliminará el viaje y sus gastos del almacenamiento local.',
+        () => {
+          state.viajes = state.viajes.filter(v => v.id !== id);
+          saveState();
+          renderInicio();
+          showToast(`Viaje ${num} eliminado.`);
+        }
+      );
+    }
+
+    // VISTA 2: FORMULARIO
+    function poblarSelectsBase() {
+      document.getElementById('ciudades-colombia').innerHTML = CIUDADES_COLOMBIA.map(c => `<option value="${c}"></option>`).join('');
+      document.getElementById('f-conductor').innerHTML = state.conductores.map(c =>
+        `<option value="${c.id}" data-placa="${c.placa}">${c.nombre} (${c.placa})</option>`
+      ).join('');
+      document.getElementById('terceros-list').innerHTML = state.terceros.map(t =>
+        `<option value="${t.nit} - ${t.nombre}"></option>`
+      ).join('');
+    }
+
+    function onConductorChange() {
+      const sel = document.getElementById('f-conductor');
+      const opt = sel.options[sel.selectedIndex];
+      if (opt) document.getElementById('f-placa').value = opt.dataset.placa || '';
+    }
+
+    function openFormViaje(viajeId = null) {
+      poblarSelectsBase();
+      document.getElementById('form-viaje').reset();
+      document.getElementById('remisiones-container').innerHTML = '';
+      document.getElementById('anticipos-container').innerHTML = '';
+      document.getElementById('combustible-container').innerHTML = '';
+      limpiarEmpresaSeleccionada();
+      formGastosTemp = [];
+      formFotoBase64 = '';
+      document.getElementById('g-foto-preview').classList.add('hidden');
+      setTipoFactura(true);
+      onConceptoGastoChange();
+
+      if (viajeId) {
+        if (!tienePermiso('editar_viajes')) {
+          showToast('No tienes permiso para editar viajes.', 'warning');
+          return;
+        }
+        const v = state.viajes.find(item => item.id === viajeId);
+        if (!v) return;
+        document.getElementById('form-title').textContent = `Editar Viaje ${v.numero}`;
+        document.getElementById('f-id').value = v.id;
+        document.getElementById('f-fecha').value = v.fecha;
+        document.getElementById('f-numero').value = v.numero;
+        document.getElementById('f-conductor').value = v.conductorId;
+        document.getElementById('f-placa').value = v.placaSnapshot;
+        document.getElementById('f-origen').value = v.origen;
+        document.getElementById('f-destino').value = v.destino;
+        document.getElementById('f-valor-viaje').value = v.valorViaje || '';
+        document.getElementById('f-toneladas').value = v.toneladas || '';
+        if (v.empresaNombre) seleccionarEmpresa(v.empresaNit || '', v.empresaNombre);
+        (v.remisiones || []).forEach(r => agregarFilaRemision(r));
+        (v.anticipos || []).forEach(a => agregarFilaAnticipo(a.fecha, a.valor));
+        (v.combustible || []).forEach(c => agregarFilaCombustible(c.galones, c.valor));
+        formGastosTemp = JSON.parse(JSON.stringify(v.gastos || []));
+      } else {
+        document.getElementById('form-title').textContent = 'Registrar Viaje';
+        document.getElementById('f-id').value = '';
+        document.getElementById('f-fecha').value = new Date().toISOString().split('T')[0];
+        document.getElementById('f-numero').value = String(state.viajes.length + 1);
+        if (currentUser && currentUser.conductorId) {
+          document.getElementById('f-conductor').value = currentUser.conductorId;
+        }
+        onConductorChange();
+        agregarFilaRemision('');
+        agregarFilaAnticipo(new Date().toISOString().split('T')[0], '');
+        agregarFilaCombustible('', '');
+      }
+
+      renderGastosTemp();
+      recalcularResumenForm();
+      irAVista('form');
+    }
+
+    function buscarEmpresaEnForm() {
+      const q = document.getElementById('f-empresa-search').value.trim().toLowerCase();
+      const resBox = document.getElementById('empresa-results');
+      const notFound = document.getElementById('empresa-not-found');
+      if (!q) {
+        resBox.classList.add('hidden');
+        notFound.classList.add('hidden');
+        return;
+      }
+      const matches = state.empresas.filter(e =>
+        e.nombre.toLowerCase().includes(q) || e.nit.toLowerCase().includes(q)
+      );
+      if (matches.length === 0) {
+        resBox.classList.add('hidden');
+        notFound.classList.remove('hidden');
+      } else {
+        notFound.classList.add('hidden');
+        resBox.innerHTML = matches.map(e => `
+          <button type="button" onclick="seleccionarEmpresa('${e.nit}', '${e.nombre.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-xs hover:bg-blue-50 flex justify-between">
+            <span class="font-bold text-slate-800">${e.nombre}</span>
+            <span class="text-slate-500">NIT: ${e.nit}</span>
+          </button>
+        `).join('');
+        resBox.classList.remove('hidden');
+      }
+    }
+
+    function seleccionarEmpresa(nit, nombre) {
+      document.getElementById('f-empresa-nit').value = nit;
+      document.getElementById('f-empresa-nombre').value = nombre;
+      document.getElementById('f-empresa-search').value = nombre;
+      document.getElementById('empresa-results').classList.add('hidden');
+      document.getElementById('empresa-not-found').classList.add('hidden');
+      document.getElementById('empresa-selected-text').textContent = `${nombre} (NIT: ${nit || 'N/A'})`;
+      document.getElementById('empresa-selected-badge').classList.remove('hidden');
+    }
+
+    function limpiarEmpresaSeleccionada() {
+      document.getElementById('f-empresa-nit').value = '';
+      document.getElementById('f-empresa-nombre').value = '';
+      document.getElementById('f-empresa-search').value = '';
+      document.getElementById('empresa-selected-badge').classList.add('hidden');
+      document.getElementById('empresa-not-found').classList.add('hidden');
+    }
+
+    function abrirModalNuevaEmpresa() {
+      document.getElementById('me-nombre').value = document.getElementById('f-empresa-search').value.trim();
+      document.getElementById('me-nit').value = '';
+      document.getElementById('modal-empresa').classList.remove('hidden');
+    }
+
+    function cerrarModalEmpresa() {
+      document.getElementById('modal-empresa').classList.add('hidden');
+    }
+
+    function guardarEmpresaDesdeModal() {
+      const nit = document.getElementById('me-nit').value.trim();
+      const nombre = document.getElementById('me-nombre').value.trim();
+      if (!nit || !nombre) {
+        showToast('Ingresa NIT y Razón social.', 'warning');
+        return;
+      }
+      state.empresas.push({ nit, nombre });
+      saveState();
+      cerrarModalEmpresa();
+      seleccionarEmpresa(nit, nombre);
+      showToast('Empresa registrada correctamente.');
+    }
+
+    function agregarFilaRemision(val = '') {
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-2';
+      div.innerHTML = `
+        <input type="text" class="f-remision-input flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs" placeholder="N° Remisión o Manifiesto" value="${val}" />
+        <button type="button" onclick="this.parentElement.remove()" class="p-2 text-red-500 hover:bg-red-50 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
+      `;
+      document.getElementById('remisiones-container').appendChild(div);
+    }
+
+    function agregarFilaAnticipo(fecha = '', valor = '') {
+      const div = document.createElement('div');
+      div.className = 'grid grid-cols-12 gap-2 items-center';
+      div.innerHTML = `
+        <input type="date" class="f-anticipo-fecha col-span-5 rounded-xl border border-slate-300 px-2.5 py-2 text-xs" value="${fecha}" />
+        <input type="number" min="0" step="any" oninput="recalcularResumenForm()" class="f-anticipo-valor col-span-6 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" placeholder="$ Valor" value="${valor}" />
+        <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="col-span-1 text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
+      `;
+      document.getElementById('anticipos-container').appendChild(div);
+    }
+
+    function agregarFilaCombustible(galones = '', valor = '') {
+      const div = document.createElement('div');
+      div.className = 'grid grid-cols-12 gap-2 items-center';
+      div.innerHTML = `
+        <input type="number" min="0" step="any" class="f-comb-gal col-span-5 rounded-xl border border-slate-300 px-2.5 py-2 text-xs" placeholder="Galones" value="${galones}" />
+        <input type="number" min="0" step="any" oninput="recalcularResumenForm()" class="f-comb-val col-span-6 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" placeholder="$ Valor" value="${valor}" />
+        <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="col-span-1 text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
+      `;
+      document.getElementById('combustible-container').appendChild(div);
+    }
+
+    function setTipoFactura(conFac) {
+      formConFactura = conFac;
+      const btnCon = document.getElementById('btn-tipo-con');
+      const btnSin = document.getElementById('btn-tipo-sin');
+      const inpFac = document.getElementById('g-factura');
+      const inpTer = document.getElementById('g-tercero');
+
+      if (conFac) {
+        btnCon.className = 'px-2.5 py-1 rounded-md bg-white text-blue-900 shadow-sm';
+        btnSin.className = 'px-2.5 py-1 rounded-md text-slate-600';
+        inpFac.value = '';
+        inpFac.readOnly = false;
+        inpFac.classList.remove('bg-slate-100');
+        inpTer.value = '';
+        inpTer.readOnly = false;
+        inpTer.classList.remove('bg-slate-100');
+      } else {
+        btnSin.className = 'px-2.5 py-1 rounded-md bg-white text-blue-900 shadow-sm';
+        btnCon.className = 'px-2.5 py-1 rounded-md text-slate-600';
+        inpFac.value = '0';
+        inpFac.readOnly = true;
+        inpFac.classList.add('bg-slate-100');
+        inpTer.value = '222222222 - Cuantías Menores / Sin Factura';
+        inpTer.readOnly = true;
+        inpTer.classList.add('bg-slate-100');
+      }
+    }
+
+    function onConceptoGastoChange() {
+      const c = document.getElementById('g-concepto').value;
+      document.getElementById('g-peajes-wrapper').classList.toggle('hidden', c !== 'Peaje');
+    }
+
+    function recalcularTotalGasto() {
+      const sub = Number(document.getElementById('g-subtotal').value) || 0;
+      const iva = Number(document.getElementById('g-iva').value) || 0;
+      if (sub > 0 || iva > 0) document.getElementById('g-total').value = sub + iva;
+    }
+
+    function previewFotoGasto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        formFotoBase64 = e.target.result;
+        const img = document.getElementById('g-foto-preview');
+        img.src = formFotoBase64;
+        img.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function agregarGastoALista() {
+      const numFactura = document.getElementById('g-factura').value.trim();
+      const concepto = document.getElementById('g-concepto').value;
+      const cantPeajes = concepto === 'Peaje' ? (parseInt(document.getElementById('g-cantidad-peajes').value) || 1) : 0;
+      const descripcion = document.getElementById('g-descripcion').value.trim();
+      const terceroRaw = document.getElementById('g-tercero').value.trim();
+      const subtotal = Number(document.getElementById('g-subtotal').value) || 0;
+      const iva = Number(document.getElementById('g-iva').value) || 0;
+      const total = Number(document.getElementById('g-total').value) || 0;
+
+      if (formConFactura && !numFactura) {
+        showToast('El N° de factura es obligatorio.', 'warning');
+        return;
+      }
+      if (!descripcion) {
+        showToast('Ingresa una descripción del gasto.', 'warning');
+        return;
+      }
+      if (total <= 0) {
+        showToast('El valor total debe ser mayor a 0.', 'warning');
+        return;
+      }
+      if (Math.abs((subtotal + iva) - total) > 1) {
+        showToast('Coherencia inválida: Subtotal + IVA debe ser igual al Total.', 'error');
+        return;
+      }
+
+      const [tNit, ...tNomParts] = terceroRaw.split(' - ');
+      const terceroNit = formConFactura ? (tNit || '222222222') : '222222222';
+      const terceroNombre = formConFactura ? (tNomParts.join(' - ') || tNit) : 'Cuantías Menores / Sin Factura';
+
+      formGastosTemp.push({
+        id: 'g-' + Date.now(),
+        conFactura: formConFactura,
+        numFactura: formConFactura ? numFactura : '0',
+        concepto,
+        cantidadPeajes: cantPeajes,
+        descripcion,
+        terceroNit,
+        terceroNombre,
+        subtotal,
+        iva,
+        total,
+        foto: formFotoBase64
+      });
+
+      document.getElementById('g-descripcion').value = '';
+      document.getElementById('g-subtotal').value = '';
+      document.getElementById('g-iva').value = '0';
+      document.getElementById('g-total').value = '';
+      if (formConFactura) document.getElementById('g-factura').value = '';
+      formFotoBase64 = '';
+      document.getElementById('g-foto-preview').classList.add('hidden');
+      document.getElementById('g-foto').value = '';
+
+      renderGastosTemp();
+      recalcularResumenForm();
+      showToast('Gasto agregado.');
+    }
+
+    function eliminarGastoTemp(idx) {
+      formGastosTemp.splice(idx, 1);
+      renderGastosTemp();
+      recalcularResumenForm();
+    }
+
+    function renderGastosTemp() {
+      const box = document.getElementById('gastos-agregados-list');
+      const total = formGastosTemp.reduce((a, g) => a + (Number(g.total) || 0), 0);
+      document.getElementById('form-total-gastos-badge').textContent = `$ ${fmtCOP(total)}`;
+
+      if (formGastosTemp.length === 0) {
+        box.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">Aún no has agregado gastos adicionales o peajes.</p>`;
+        return;
+      }
+
+      box.innerHTML = formGastosTemp.map((g, i) => `
+        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          <div class="min-w-0">
+            <p class="font-bold text-slate-800 truncate">${g.descripcion}</p>
+            <p class="text-[10px] text-slate-500">
+              ${g.concepto}${g.concepto === 'Peaje' ? ` (${g.cantidadPeajes})` : ''} • Fact: ${g.numFactura} • NIT: ${g.terceroNit}
+              ${g.foto ? '<i class="fa-solid fa-camera text-emerald-600 ml-1"></i>' : ''}
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-extrabold text-blue-900">$ ${fmtCOP(g.total)}</span>
+            <button type="button" onclick="eliminarGastoTemp(${i})" class="text-red-500 hover:bg-red-100 p-1 rounded-lg"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function recalcularResumenForm() {
+      const antic = Array.from(document.querySelectorAll('.f-anticipo-valor')).reduce((a, el) => a + (Number(el.value) || 0), 0);
+      const comb = Array.from(document.querySelectorAll('.f-comb-val')).reduce((a, el) => a + (Number(el.value) || 0), 0);
+      const otros = formGastosTemp.reduce((a, g) => a + (Number(g.total) || 0), 0);
+      const totG = comb + otros;
+      const saldo = antic - totG;
+
+      document.getElementById('res-anticipos').textContent = `$ ${fmtCOP(antic)}`;
+      document.getElementById('res-gastos').textContent = `$ ${fmtCOP(totG)}`;
+      const saldoEl = document.getElementById('res-saldo');
+      saldoEl.textContent = `$ ${fmtCOP(saldo)}`;
+      saldoEl.className = saldo >= 0 ? 'text-emerald-400' : 'text-amber-400';
+    }
+
+    function guardarViaje() {
+      const idExistente = document.getElementById('f-id').value;
+      if (idExistente && !tienePermiso('editar_viajes')) {
+        showToast('No tienes permiso para editar viajes.', 'warning');
+        return;
+      }
+      if (!idExistente && !tienePermiso('crear_viajes')) {
+        showToast('No tienes permiso para crear viajes.', 'warning');
+        return;
+      }
+
+      const fecha = document.getElementById('f-fecha').value;
+      const numero = document.getElementById('f-numero').value.trim();
+      const conductorId = document.getElementById('f-conductor').value;
+      const conductorNombre = state.conductores.find(c => c.id === conductorId)?.nombre || '';
+      const placaSnapshot = document.getElementById('f-placa').value.trim().toUpperCase();
+      const origen = document.getElementById('f-origen').value.trim();
+      const destino = document.getElementById('f-destino').value.trim();
+      const empresaNit = document.getElementById('f-empresa-nit').value.trim();
+      const empresaNombre = document.getElementById('f-empresa-nombre').value.trim() || document.getElementById('f-empresa-search').value.trim();
+      const valorViaje = document.getElementById('f-valor-viaje').value;
+      const toneladas = document.getElementById('f-toneladas').value.trim();
+
+      if (!fecha || !numero || !placaSnapshot || !origen || !destino || !empresaNombre) {
+        showToast('Completa los campos obligatorios (*).', 'warning');
+        return;
+      }
+
+      const remisiones = Array.from(document.querySelectorAll('.f-remision-input')).map(el => el.value.trim()).filter(Boolean);
+      const anticipos = [];
+      const aFechas = document.querySelectorAll('.f-anticipo-fecha');
+      const aVals = document.querySelectorAll('.f-anticipo-valor');
+      aFechas.forEach((f, i) => {
+        const val = Number(aVals[i].value) || 0;
+        if (val > 0) anticipos.push({ fecha: f.value, valor: val });
+      });
+
+      const combustible = [];
+      const cGals = document.querySelectorAll('.f-comb-gal');
+      const cVals = document.querySelectorAll('.f-comb-val');
+      cGals.forEach((g, i) => {
+        const val = Number(cVals[i].value) || 0;
+        if (val > 0) combustible.push({ galones: Number(g.value) || 0, valor: val });
+      });
+
+      const viajeObj = {
+        id: idExistente || 'v-' + Date.now(),
+        numero,
+        fecha,
+        conductorId,
+        conductorNombre,
+        placaSnapshot,
+        origen,
+        destino,
+        empresaNit,
+        empresaNombre,
+        valorViaje,
+        toneladas,
+        remisiones,
+        anticipos,
+        combustible,
+        gastos: formGastosTemp
+      };
+
+      if (idExistente) {
+        const idx = state.viajes.findIndex(v => v.id === idExistente);
+        if (idx !== -1) state.viajes[idx] = viajeObj;
+      } else {
+        state.viajes.unshift(viajeObj);
+      }
+
+      saveState();
+      showToast(`Viaje ${numero} guardado localmente.`);
+      irAVista('inicio');
+    }
+
+    // VISTA 3: VER VIAJE
+    function verViaje(id) {
+      const v = state.viajes.find(x => x.id === id);
+      if (!v) return;
+      currentViewingViajeId = id;
+      document.getElementById('btnVerEditar').classList.toggle('hidden', !tienePermiso('editar_viajes'));
+
+      const tot = calcularTotalesViaje(v);
+      document.getElementById('v-fecha').textContent = fmtFechaCorta(v.fecha);
+      document.getElementById('v-numero').textContent = v.numero;
+      document.getElementById('v-remisiones').textContent = (v.remisiones || []).join(', ');
+      document.getElementById('v-empresa').textContent = v.empresaNombre || '';
+      document.getElementById('v-placa').textContent = v.placaSnapshot || '';
+      document.getElementById('v-conductor').textContent = v.conductorNombre || '';
+      document.getElementById('v-origen').textContent = v.origen || '';
+      document.getElementById('v-destino').textContent = v.destino || '';
+      document.getElementById('v-valor-viaje').textContent = v.valorViaje ? `$ ${fmtCOP(v.valorViaje)}` : '';
+      document.getElementById('v-toneladas').textContent = v.toneladas || '';
+
+      const antRows = Math.max(3, (v.anticipos || []).length);
+      let antHtml = '';
+      for (let i = 0; i < antRows; i++) {
+        const a = (v.anticipos || [])[i];
+        antHtml += `<tr><td class="py-1 px-2 text-center text-slate-500 text-[10px] w-1/2">${a ? fmtFechaCorta(a.fecha) : 'FECHA'}</td><td class="py-1 px-2 font-bold text-[11px] w-1/2">$ ${a ? fmtCOP(a.valor) : ''}</td></tr>`;
+      }
+      document.getElementById('v-anticipos-body').innerHTML = antHtml;
+
+      const combRows = Math.max(3, (v.combustible || []).length);
+      let combHtml = '';
+      for (let i = 0; i < combRows; i++) {
+        const c = (v.combustible || [])[i];
+        combHtml += `<tr><td class="py-1 px-2 text-center text-slate-500 text-[10px] w-1/2">${c && c.galones ? c.galones + ' GL' : 'GALONES'}</td><td class="py-1 px-2 font-bold text-[11px] w-1/2">$ ${c ? fmtCOP(c.valor) : ''}</td></tr>`;
+      }
+      document.getElementById('v-combustible-body').innerHTML = combHtml;
+
+      document.getElementById('v-peajes-cant').textContent = tot.cantPeajes;
+      document.getElementById('v-peajes-total').textContent = fmtCOP(tot.totalPeajes);
+
+      const otrosGastos = (v.gastos || []).filter(g => g.concepto !== 'Peaje');
+      const minGastosRows = Math.max(8, otrosGastos.length);
+      let gastosHtml = '';
+      for (let i = 0; i < minGastosRows; i++) {
+        const g = otrosGastos[i];
+        gastosHtml += `<tr class="h-7"><td colspan="2" class="px-2.5 text-[11px] font-medium text-slate-900">${g ? g.descripcion : ''}</td><td class="px-2 text-[11px] font-bold text-slate-900">${g ? '$ ' + fmtCOP(g.total) : ''}</td></tr>`;
+      }
+      document.getElementById('v-gastos-body').innerHTML = gastosHtml;
+      document.getElementById('v-total-gastos').textContent = fmtCOP(tot.totalGastos);
+
+      irAVista('ver');
+    }
+
+    function editarViajeActual() {
+      if (currentViewingViajeId) openFormViaje(currentViewingViajeId);
+    }
+
+    async function descargarFichaPNG() {
+      const target = document.getElementById('ficha-capture');
+      if (!target || typeof html2canvas === 'undefined') return;
+      try {
+        const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#f8fafc' });
+        const link = document.createElement('a');
+        link.download = `Viaje_${currentViewingViajeId || 'comprobante'}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Comprobante PNG descargado.');
+      } catch (e) {
+        showToast('No se pudo generar el PNG.', 'error');
+      }
+    }
+
+    // VISTA 4: CATÁLOGOS & PERMISOS
+    function cambiarTabCatalogo(tab) {
+      tabCatalogoActual = tab;
+      ['conductores', 'empresas', 'terceros', 'usuarios'].forEach(t => {
+        const btn = document.getElementById('catTab-' + t);
+        if (!btn) return;
+        btn.className = t === tab
+          ? 'flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition bg-white text-slate-900 shadow-sm'
+          : 'flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600';
+      });
+      document.getElementById('catImportBox').classList.toggle('hidden', tab === 'usuarios');
+      renderCatalogos();
+    }
+
+    function renderCatalogos() {
+      const formCont = document.getElementById('catFormContainer');
+      const listaCont = document.getElementById('catListaContainer');
+
+      if (tabCatalogoActual === 'usuarios') {
+        const permsChecks = PERMISOS_CATALOGO.map(p => `
+          <label class="flex items-center gap-2 text-xs text-slate-700">
+            <input type="checkbox" class="usr-perm accent-amber-500" data-perm="${p.key}" />
+            <span>${p.label}</span>
+          </label>
+        `).join('');
+
+        formCont.innerHTML = `
+          <p class="text-xs font-bold text-slate-700">Crear nuevo usuario y permisos</p>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="usrNombre" placeholder="Nombre completo" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50" />
+            <input id="usrLogin" placeholder="Usuario (login)" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="usrPass" type="text" placeholder="Contraseña" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50" />
+            <select id="usrRol" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50 font-semibold">
+              <option value="CONDUCTOR">CONDUCTOR</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Vincular a conductor (opcional)</label>
+            <select id="usrConductorId" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50">
+              <option value="">-- Ninguno --</option>
+              ${state.conductores.map(c => `<option value="${c.id}">${c.nombre} (${c.placa})</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200">${permsChecks}</div>
+          <button type="button" onclick="guardarNuevoUsuario()" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">+ Crear usuario</button>
+        `;
+
+        listaCont.innerHTML = (state.usuarios || []).map((u, idx) => `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-extrabold text-slate-900">${u.nombre} <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-900 text-amber-400 text-[9px]">${u.rol}</span></p>
+                <p class="text-[11px] text-slate-500">Usuario: <strong>${u.usuario}</strong> • Pass: <strong>${u.password}</strong></p>
+              </div>
+              ${u.id !== 'u-admin' ? `<button type="button" onclick="eliminarUsuario(${idx})" class="text-red-500 text-xs font-bold">Eliminar</button>` : ''}
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-100">
+              ${PERMISOS_CATALOGO.map(p => `
+                <label class="flex items-center gap-1.5 text-[11px] text-slate-700">
+                  <input type="checkbox" ${u.permisos && u.permisos[p.key] ? 'checked' : ''} ${u.rol === 'ADMIN' ? 'disabled' : ''} onchange="togglePermisoUsuario('${u.id}', '${p.key}', this.checked)" class="accent-amber-500" />
+                  <span class="${u.rol === 'ADMIN' ? 'text-slate-400' : ''}">${p.label}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+        return;
+      }
+
+      if (tabCatalogoActual === 'conductores') {
+        formCont.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" id="cat-c-nombre" placeholder="Nombre conductor" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="cat-c-placa" placeholder="Placa (Ej: SON534)" class="rounded-xl border border-slate-300 px-3 py-2 text-xs uppercase font-semibold" />
+            <button type="button" onclick="agregarConductor()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
+          </div>`;
+        listaCont.innerHTML = state.conductores.map(c => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs">
+            <span class="font-bold text-slate-800">${c.nombre}</span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-extrabold text-slate-700">${c.placa}</span>
+          </div>`).join('');
+      } else if (tabCatalogoActual === 'empresas') {
+        formCont.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" id="cat-e-nit" placeholder="NIT" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="cat-e-nombre" placeholder="Razón social" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <button type="button" onclick="agregarEmpresaCatalogo()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
+          </div>`;
+        listaCont.innerHTML = state.empresas.map(e => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs">
+            <span class="font-bold text-slate-800">${e.nombre}</span>
+            <span class="text-slate-500">NIT: ${e.nit}</span>
+          </div>`).join('');
+      } else {
+        formCont.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" id="cat-t-nit" placeholder="NIT" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="cat-t-nombre" placeholder="Nombre tercero" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <button type="button" onclick="agregarTerceroCatalogo()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
+          </div>`;
+        listaCont.innerHTML = state.terceros.map(t => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs">
+            <span class="font-bold text-slate-800">${t.nombre}</span>
+            <span class="text-slate-500">NIT: ${t.nit}</span>
+          </div>`).join('');
+      }
+    }
+
+    function guardarNuevoUsuario() {
+      const nombre = document.getElementById('usrNombre').value.trim();
+      const usuario = document.getElementById('usrLogin').value.trim().toLowerCase();
+      const password = document.getElementById('usrPass').value.trim();
+      const rol = document.getElementById('usrRol').value;
+      const conductorId = document.getElementById('usrConductorId').value || null;
+
+      if (!nombre || !usuario || !password) {
+        showToast('Completa nombre, usuario y contraseña.', 'warning');
+        return;
+      }
+      if (state.usuarios.some(u => u.usuario.toLowerCase() === usuario)) {
+        showToast('Ese nombre de usuario ya existe.', 'error');
+        return;
+      }
+
+      const permisos = {};
+      document.querySelectorAll('.usr-perm').forEach(chk => {
+        permisos[chk.dataset.perm] = rol === 'ADMIN' ? true : chk.checked;
+      });
+
+      state.usuarios.push({ id: 'u-' + Date.now(), nombre, usuario, password, rol, conductorId, permisos });
+      saveState();
+      renderCatalogos();
+      showToast(`Usuario "${usuario}" creado.`);
+    }
+
+    function togglePermisoUsuario(userId, permKey, checked) {
+      const u = state.usuarios.find(x => x.id === userId);
+      if (!u) return;
+      u.permisos = u.permisos || {};
+      u.permisos[permKey] = checked;
+      saveState();
+      showToast('Permiso actualizado.');
+    }
+
+    function eliminarUsuario(idx) {
+      state.usuarios.splice(idx, 1);
+      saveState();
+      renderCatalogos();
+      showToast('Usuario eliminado.');
+    }
+
+    function agregarConductor() {
+      const nombre = document.getElementById('cat-c-nombre').value.trim();
+      const placa = document.getElementById('cat-c-placa').value.trim().toUpperCase();
+      if (!nombre || !placa) return;
+      state.conductores.push({ id: 'c-' + Date.now(), nombre, placa });
+      saveState();
+      renderCatalogos();
+      showToast('Conductor agregado.');
+    }
+
+    function agregarEmpresaCatalogo() {
+      const nit = document.getElementById('cat-e-nit').value.trim();
+      const nombre = document.getElementById('cat-e-nombre').value.trim();
+      if (!nit || !nombre) return;
+      state.empresas.push({ nit, nombre });
+      saveState();
+      renderCatalogos();
+      showToast('Empresa agregada.');
+    }
+
+    function agregarTerceroCatalogo() {
+      const nit = document.getElementById('cat-t-nit').value.trim();
+      const nombre = document.getElementById('cat-t-nombre').value.trim();
+      if (!nit || !nombre) return;
+      state.terceros.push({ nit, nombre });
+      saveState();
+      renderCatalogos();
+      showToast('Tercero agregado.');
+    }
+
+    function importarCatalogoExcel(event) {
+      const file = event.target.files[0];
+      if (!file || typeof XLSX === 'undefined') return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet);
+          let agregados = 0;
+          rows.forEach(r => {
+            const nit = String(r.NIT || r.nit || '').trim();
+            const nombre = String(r.Nombre || r.nombre || r.Razon || '').trim();
+            const placa = String(r.Placa || r.placa || '').trim().toUpperCase();
+            if (tabCatalogoActual === 'conductores' && nombre && placa) {
+              state.conductores.push({ id: 'c-' + Date.now() + '-' + agregados, nombre, placa });
+              agregados++;
+            } else if (tabCatalogoActual === 'empresas' && nit && nombre) {
+              state.empresas.push({ nit, nombre });
+              agregados++;
+            } else if (tabCatalogoActual === 'terceros' && nit && nombre) {
+              state.terceros.push({ nit, nombre });
+              agregados++;
+            }
+          });
+          saveState();
+          renderCatalogos();
+          showToast(`Importados ${agregados} registros.`);
+        } catch (err) {
+          showToast('Error al leer el archivo.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // VISTA 5: EXPORTAR EXCEL (.XLSX)
+    function renderExportar() {
+      const sel = document.getElementById('exportAlcance');
+      const visibles = obtenerViajesVisibles();
+      sel.innerHTML = `<option value="TODOS">Todos los viajes visibles (${visibles.length})</option>` +
+        visibles.map(v => `<option value="${v.id}">Viaje ${v.numero} - ${v.origen} → ${v.destino} (${v.placaSnapshot})</option>`).join('');
+    }
+
+    function exportarExcel() {
+      if (!tienePermiso('exportar_excel')) {
+        showToast('No tienes permiso para exportar Excel.', 'warning');
+        return;
+      }
+      const alcance = document.getElementById('exportAlcance')?.value || 'TODOS';
+      const visibles = obtenerViajesVisibles();
+      const viajesExport = alcance === 'TODOS' ? visibles : visibles.filter(v => v.id === alcance);
+
+      const wb = XLSX.utils.book_new();
+      const resumen = viajesExport.map(v => {
+        const t = calcularTotalesViaje(v);
+        return {
+          viaje_id: v.id,
+          numero_viaje: v.numero,
+          fecha: v.fecha,
+          conductor: v.conductorNombre,
+          placa_snapshot: v.placaSnapshot,
+          origen: v.origen,
+          destino: v.destino,
+          empresa_nit: v.empresaNit,
+          empresa_nombre: v.empresaNombre,
+          valor_viaje: Number(v.valorViaje) || 0,
+          toneladas: v.toneladas,
+          total_anticipos: t.totalAnticipos,
+          total_combustible: t.totalCombustible,
+          cantidad_peajes: t.cantPeajes,
+          total_peajes: t.totalPeajes,
+          total_otros_gastos: t.totalOtros,
+          total_gastos: t.totalGastos,
+          saldo_neto: t.saldoNeto
+        };
+      });
+
+      const detalleGastos = [];
+      const remisiones = [];
+      const anticipos = [];
+
+      viajesExport.forEach(v => {
+        (v.combustible || []).forEach((c, idx) => {
+          detalleGastos.push({
+            gasto_id: `${v.id}-comb-${idx}`,
+            viaje_id: v.id,
+            numero_viaje: v.numero,
+            fecha_viaje: v.fecha,
+            placa: v.placaSnapshot,
+            tipo_soporte: 'COMBUSTIBLE',
+            num_factura: '',
+            tercero_nit: '',
+            tercero_nombre: 'Combustible',
+            concepto: 'Combustible',
+            descripcion: `Combustible (${c.galones} galones)`,
+            subtotal: c.valor,
+            iva: 0,
+            valor_total: c.valor
+          });
+        });
+        (v.gastos || []).forEach(g => {
+          detalleGastos.push({
+            gasto_id: g.id,
+            viaje_id: v.id,
+            numero_viaje: v.numero,
+            fecha_viaje: v.fecha,
+            placa: v.placaSnapshot,
+            tipo_soporte: g.conFactura ? 'CON_FACTURA' : 'SIN_FACTURA',
+            num_factura: g.numFactura,
+            tercero_nit: g.terceroNit,
+            tercero_nombre: g.terceroNombre,
+            concepto: g.concepto,
+            cantidad_peajes: g.cantidadPeajes || 0,
+            descripcion: g.descripcion,
+            subtotal: g.subtotal,
+            iva: g.iva,
+            valor_total: g.total
+          });
+        });
+        (v.remisiones || []).forEach((r, idx) => {
+          remisiones.push({ remision_id: `${v.id}-rem-${idx}`, viaje_id: v.id, numero_viaje: v.numero, numero_documento: r });
+        });
+        (v.anticipos || []).forEach((a, idx) => {
+          anticipos.push({ anticipo_id: `${v.id}-ant-${idx}`, viaje_id: v.id, numero_viaje: v.numero, fecha: a.fecha, valor: a.valor });
+        });
+      });
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumen), '1_Resumen_Viajes');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detalleGastos), '2_Detalle_Gastos');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(remisiones), '3_Remisiones');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(anticipos), '4_Anticipos');
+
+      XLSX.writeFile(wb, `Liquidacion_Viajes_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      showToast('Archivo Excel (.xlsx) exportado.');
+    }
+
+    // INICIALIZACIÓN
+    window.onload = function () {
+      const savedUserId = localStorage.getItem(SESSION_KEY);
+      if (savedUserId) {
+        const u = (state.usuarios || []).find(x => x.id === savedUserId);
+        if (u) {
+          currentUser = u;
+          aplicarSesionUI();
+          return;
+        }
+      }
+      document.getElementById('view-login').classList.remove('hidden');
+      document.getElementById('app-shell').classList.add('hidden');
+    };
+  </script>
+</body>
+</html>
