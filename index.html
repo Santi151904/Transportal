@@ -88,22 +88,6 @@
           Iniciar sesión
         </button>
       </form>
-
-      <div class="bg-slate-800/40 border border-slate-700/70 rounded-2xl p-4 space-y-2">
-        <p class="text-[11px] uppercase tracking-wider font-bold text-slate-400 text-center">Credenciales de prueba</p>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="autocompletarLogin('admin', 'admin123')" class="text-left p-2.5 rounded-xl bg-slate-900/70 border border-slate-700 hover:border-amber-500/60 transition">
-            <p class="text-[11px] font-extrabold text-amber-400">ADMIN</p>
-            <p class="text-[10px] text-slate-300 mt-0.5">Usr: <strong>admin</strong></p>
-            <p class="text-[10px] text-slate-300">Pass: <strong>admin123</strong></p>
-          </button>
-          <button type="button" onclick="autocompletarLogin('stevens', '1234')" class="text-left p-2.5 rounded-xl bg-slate-900/70 border border-slate-700 hover:border-emerald-500/60 transition">
-            <p class="text-[11px] font-extrabold text-emerald-400">CONDUCTOR</p>
-            <p class="text-[10px] text-slate-300 mt-0.5">Usr: <strong>stevens</strong></p>
-            <p class="text-[10px] text-slate-300">Pass: <strong>1234</strong></p>
-          </button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -878,12 +862,6 @@
       if (!currentUser) return false;
       if (currentUser.rol === 'ADMIN') return true;
       return Boolean(currentUser.permisos && currentUser.permisos[permiso]);
-    }
-
-    function autocompletarLogin(u, p) {
-      document.getElementById('loginUsuario').value = u;
-      document.getElementById('loginPassword').value = p;
-      document.getElementById('loginError').classList.add('hidden');
     }
 
     function iniciarSesion(e) {
