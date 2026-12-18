@@ -797,6 +797,58 @@
   <script>
     const STORAGE_KEY = 'transporta_app_state_v2';
     const SESSION_KEY = 'transporta_session_user_id';
+    const fotosCache = new Map();
+    async function guardarFotoSeparada(base64, tipo = 'soporte') {
+      if (!base64 || !String(base64).startsWith('data:image')) return base64 || '';
+      const fechaRaw = document.getElementById('f-fecha')?.value || new Date().toISOString().slice(0, 10);
+      const placaRaw = (document.getElementById('f-placa')?.value || 'SINPLACA').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const tipoClean = String(tipo || 'soporte').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const fotoId = `${fechaRaw}_${placaRaw}_${tipoClean}_${Date.now().toString(36)}`;
+      fotosCache.set(fotoId, base64);
+      if (typeof window.uploadFotoToCloud === 'function') {
+        const ok = await window.uploadFotoToCloud(fotoId, base64, { fecha: fechaRaw, placa: placaRaw, tipo: tipoClean });
+        if (ok) return fotoId;
+      }
+      return base64;
+    }
+
+    async function obtenerFotoSrc(ref) {
+      if (!ref) return '';
+      if (String(ref).startsWith('data:image')) return ref;
+      if (fotosCache.has(ref)) return fotosCache.get(ref);
+      if (typeof window.fetchFotoFromCloud === 'function') {
+        const data = await window.fetchFotoFromCloud(ref);
+        if (data) {
+          fotosCache.set(ref, data);
+          return data;
+        }
+      }
+      return '';
+    }
+
+    function aplicarFotoEnImg(imgEl, ref) {
+      if (!imgEl) return;
+      if (!ref) {
+        imgEl.src = '';
+        imgEl.classList.add('hidden');
+        return;
+      }
+      if (String(ref).startsWith('data:image')) {
+        imgEl.src = ref;
+        imgEl.classList.remove('hidden');
+        return;
+      }
+      if (fotosCache.has(ref)) {
+        imgEl.src = fotosCache.get(ref);
+        imgEl.classList.remove('hidden');
+        return;
+      }
+      imgEl.classList.remove('hidden');
+      obtenerFotoSrc(ref).then(src => {
+        if (src) imgEl.src = src;
+        else imgEl.classList.add('hidden');
+      });
+    }
 
     const PERMISOS_CATALOGO = [
       { key: 'ver_todos_los_viajes', label: 'Ver todos los viajes' },
@@ -1113,9 +1165,8 @@
       const fallback = document.getElementById('headerAvatarFallback');
       if (!img || !fallback) return;
       if (currentUser && currentUser.fotoPerfil) {
-        img.src = currentUser.fotoPerfil;
-        img.classList.remove('hidden');
         fallback.classList.add('hidden');
+        aplicarFotoEnImg(img, currentUser.fotoPerfil);
       } else {
         img.src = '';
         img.classList.add('hidden');
@@ -1156,13 +1207,14 @@
       const file = event.target.files[0];
       if (!file || !currentUser) return;
       try {
-        const foto = await comprimirImagen(file, 400, 0.7);
-        currentUser.fotoPerfil = foto;
+        const base64 = await comprimirImagen(file, 400, 0.7);
+        const fotoRef = await guardarFotoSeparada(base64, 'perfil');
+        currentUser.fotoPerfil = fotoRef;
         const u = (state.usuarios || []).find(x => x.id === currentUser.id);
-        if (u) u.fotoPerfil = foto;
+        if (u) u.fotoPerfil = fotoRef;
         saveState();
         actualizarAvatarHeader();
-        showToast('Foto de perfil actualizada (comprimida).');
+        showToast('Foto de perfil actualizada.');
       } catch (err) {
         showToast('Error al procesar la foto.', 'error');
       }
@@ -2189,7 +2241,7 @@
       cont.innerHTML = formGastosTemp.map((g, idx) => `
         <div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 min-w-0">
-            ${g.foto ? `<img src="${g.foto}" class="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0" alt="Soporte" />` : ''}
+            ${g.foto ? `<img data-foto-ref="${g.foto}" class="foto-lazy w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0" alt="Soporte" />` : ''}
             <div class="min-w-0">
               <p class="font-bold text-slate-800 truncate">${g.concepto} • ${g.descripcion}</p>
               <p class="text-[10px] text-slate-500 truncate">${g.conFactura ? 'Fac: ' + g.numFactura : 'Sin factura'} • ${g.terceroNombre || ''}</p>
@@ -2201,382 +2253,8 @@
           </div>
         </div>
       `).join('');
-    }
-
-    function guardarViaje() {
-      const idExistente = document.getElementById('f-id').value;
-      if (idExistente && !tienePermiso('editar_viajes')) { showToast('No tienes permiso para editar viajes.', 'warning'); return; }
-      if (!idExistente && !tienePermiso('crear_viajes')) { showToast('No tienes permiso para crear viajes.', 'warning'); return; }
-
-      const fecha = document.getElementById('f-fecha').value;
-      const numero = document.getElementById('f-numero').value.trim();
-      let conductorId = document.getElementById('f-conductor').value;
-      if (!conductorId && currentUser && currentUser.rol === 'CONDUCTOR' && currentUser.conductorId) {
-        conductorId = currentUser.conductorId;
-      }
-      const conductorNombre = state.conductores.find(c => c.id === conductorId)?.nombre || (currentUser?.nombre || '');
-      const placaSnapshot = document.getElementById('f-placa').value.trim().toUpperCase();
-      const origen = document.getElementById('f-origen').value.trim();
-      const destino = document.getElementById('f-destino').value.trim();
-      if (esConductorAgua(conductorId) && destino) {
-        state.plantas = Array.isArray(state.plantas) ? state.plantas : [];
-        if (!state.plantas.some(p => p.toLowerCase() === destino.toLowerCase())) {
-          state.plantas.push(destino);
-        }
-      }
-      const empresaNit = document.getElementById('f-empresa-nit').value.trim();
-      const empresaNombre = document.getElementById('f-empresa-nombre').value.trim() || document.getElementById('f-empresa-search').value.trim();
-      const valorViaje = parseCOP(document.getElementById('f-valor-viaje').value) || '';
-      const toneladas = document.getElementById('f-toneladas').value.trim();
-
-      if (!fecha || !numero || !placaSnapshot || !origen || !destino || !empresaNombre) {
-        showToast('Completa los campos obligatorios (*).', 'warning');
-        return;
-      }
-
-      const remisiones = [];
-      const remisionesFotos = [];
-      document.querySelectorAll('.f-remision-row').forEach(row => {
-        const val = row.querySelector('.f-remision-input').value.trim();
-        const foto = row.dataset.foto || '';
-        if (val || foto) {
-          if (val) remisiones.push(val);
-          remisionesFotos.push({ numero: val, foto });
-        }
-      });
-
-      const anticipos = [];
-      const aFechas = document.querySelectorAll('.f-anticipo-fecha');
-      const aVals = document.querySelectorAll('.f-anticipo-valor');
-      aFechas.forEach((f, i) => {
-        const val = parseCOP(aVals[i].value);
-        if (val > 0) anticipos.push({ fecha: f.value, valor: val });
-      });
-
-      const combustible = [];
-      document.querySelectorAll('.f-comb-row').forEach(row => {
-        const gal = Number(row.querySelector('.f-comb-gal').value) || 0;
-        const val = parseCOP(row.querySelector('.f-comb-val').value);
-        const foto = row.dataset.foto || '';
-        if (val > 0 || foto) combustible.push({ galones: gal, valor: val, foto });
-      });
-
-      const prevViaje = idExistente ? (state.viajes || []).find(v => v.id === idExistente) : null;
-      const viajeObj = Object.assign({}, prevViaje || {}, {
-        id: idExistente || 'v-' + Date.now(),
-        numero, fecha, conductorId, conductorNombre, placaSnapshot,
-        origen, destino, empresaNit, empresaNombre, valorViaje, toneladas,
-        remisiones, remisionesFotos, anticipos, combustible, gastos: formGastosTemp
-      });
-
-      const tot = calcularTotalesViaje(viajeObj);
-      openConfirm(
-        idExistente ? `Verificar Viaje N° ${numero}` : `Este es su Viaje N° ${numero}`,
-        `Ruta: ${origen} → ${destino} | Placa: ${placaSnapshot} | Anticipos: $${fmtCOP(tot.totalAnticipos)} | Gastos: $${fmtCOP(tot.totalGastos)}. ¿Confirmas que la información es correcta?`,
-        () => {
-          if (idExistente) {
-            const idx = state.viajes.findIndex(v => v.id === idExistente);
-            if (idx !== -1) state.viajes[idx] = viajeObj;
-          } else {
-            state.viajes.unshift(viajeObj);
-          }
-          saveState();
-          showToast(`Viaje ${numero} guardado.`);
-          irAVista('inicio');
-        }
-      );
-      document.getElementById('confirm-ok-btn').textContent = 'Sí, guardar';
-      document.getElementById('confirm-ok-btn').className = 'px-4 py-2 rounded-xl text-xs font-bold text-slate-950 bg-amber-500 hover:bg-amber-600';
-    }
-
-    function verViaje(id) {
-      const v = state.viajes.find(x => x.id === id);
-      if (!v) return;
-      currentViewingViajeId = id;
-      document.getElementById('btnVerEditar').classList.toggle('hidden', !tienePermiso('editar_viajes'));
-
-      const tot = calcularTotalesViaje(v);
-      document.getElementById('v-fecha').textContent = fmtFechaCorta(v.fecha);
-      document.getElementById('v-numero').textContent = v.numero;
-      document.getElementById('v-remisiones').textContent = (v.remisiones || []).join(', ');
-      document.getElementById('v-empresa').textContent = v.empresaNombre || '';
-      document.getElementById('v-placa').textContent = v.placaSnapshot || '';
-      document.getElementById('v-conductor').textContent = v.conductorNombre || '';
-      document.getElementById('v-origen').textContent = v.origen || '';
-      document.getElementById('v-destino').textContent = v.destino || '';
-      document.getElementById('v-valor-viaje').textContent = v.valorViaje ? `$ ${fmtCOP(v.valorViaje)}` : '';
-      document.getElementById('v-toneladas').textContent = v.toneladas || '';
-
-      const antRows = Math.max(3, (v.anticipos || []).length);
-      let antHtml = '';
-      for (let i = 0; i < antRows; i++) {
-        const a = (v.anticipos || [])[i];
-        antHtml += `<tr><td class="py-1 px-2 text-center text-slate-500 text-[10px] w-1/2">${a ? fmtFechaCorta(a.fecha) : 'FECHA'}</td><td class="py-1 px-2 font-bold text-[11px] w-1/2">$ ${a ? fmtCOP(a.valor) : ''}</td></tr>`;
-      }
-      document.getElementById('v-anticipos-body').innerHTML = antHtml;
-
-      const combRows = Math.max(3, (v.combustible || []).length);
-      let combHtml = '';
-      for (let i = 0; i < combRows; i++) {
-        const c = (v.combustible || [])[i];
-        combHtml += `<tr><td class="py-1 px-2 text-center text-slate-500 text-[10px] w-1/2">${c && c.galones ? c.galones + ' GL' : 'GALONES'}</td><td class="py-1 px-2 font-bold text-[11px] w-1/2">$ ${c ? fmtCOP(c.valor) : ''}</td></tr>`;
-      }
-      document.getElementById('v-combustible-body').innerHTML = combHtml;
-
-      document.getElementById('v-peajes-cant').textContent = tot.cantPeajes;
-      document.getElementById('v-peajes-total').textContent = fmtCOP(tot.totalPeajes);
-
-      const otrosGastos = (v.gastos || []).filter(g => g.concepto !== 'Peaje');
-      const minGastosRows = Math.max(8, otrosGastos.length);
-      let gastosHtml = '';
-      for (let i = 0; i < minGastosRows; i++) {
-        const g = otrosGastos[i];
-        gastosHtml += `<tr class="h-7"><td colspan="2" class="px-2.5 text-[11px] font-medium text-slate-900">${g ? g.descripcion : ''}</td><td class="px-2 text-[11px] font-bold text-slate-900">${g ? '$ ' + fmtCOP(g.total) : ''}</td></tr>`;
-      }
-      document.getElementById('v-gastos-body').innerHTML = gastosHtml;
-      document.getElementById('v-total-gastos').textContent = fmtCOP(tot.totalGastos);
-
-      irAVista('ver');
-    }
-
-    function editarViajeActual() {
-      if (currentViewingViajeId) openFormViaje(currentViewingViajeId);
-    }
-
-    function descargarFichaPNG() {
-      const el = document.getElementById('ficha-capture');
-      if (!el || typeof html2canvas === 'undefined') {
-        showToast('No se pudo cargar el exportador de imagen.', 'error');
-        return;
-      }
-      html2canvas(el, { scale: 2, backgroundColor: '#f8fafc' }).then(canvas => {
-        const link = document.createElement('a');
-        const num = document.getElementById('v-numero')?.textContent || 'viaje';
-        link.download = `Viaje_${num}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        showToast('Comprobante descargado.');
-      }).catch(() => showToast('Error al generar la imagen.', 'error'));
-    }
-
-    // CATÁLOGOS
-    function cambiarTabCatalogo(tab) {
-      tabCatalogoActual = tab;
-      ['conductores', 'empresas', 'terceros', 'conceptos', 'usuarios'].forEach(t => {
-        const btn = document.getElementById('catTab-' + t);
-        if (!btn) return;
-        btn.className = t === tab
-          ? 'flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition bg-white text-slate-900 shadow-sm'
-          : 'flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600';
-      });
-      document.getElementById('catImportBox').classList.toggle('hidden', tab === 'usuarios' || tab === 'conceptos');
-      renderCatalogos();
-    }
-
-    function renderCatalogos() {
-      const formCont = document.getElementById('catFormContainer');
-      const listaCont = document.getElementById('catListaContainer');
-
-      if (tabCatalogoActual === 'conceptos') {
-        const listaConceptos = obtenerConceptos();
-        formCont.innerHTML = `
-          <p class="text-xs font-bold text-slate-700">Agregar nuevo concepto de gasto</p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input type="text" id="cat-con-nombre" placeholder="Ej: Lavado, Alimentación..." class="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-            <button type="button" onclick="agregarConceptoCatalogo()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
-          </div>`;
-        listaCont.innerHTML = listaConceptos.map((con, idx) => `
-          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs gap-2">
-            <p class="font-bold text-slate-800">${con}</p>
-            <button type="button" onclick="eliminarConceptoCatalogo(${idx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
-          </div>`).join('');
-        return;
-      }
-
-      if (tabCatalogoActual === 'usuarios') {
-        const permsChecks = PERMISOS_CATALOGO.map(p => `
-          <label class="flex items-center gap-2 text-xs text-slate-700">
-            <input type="checkbox" class="usr-perm accent-amber-500" data-perm="${p.key}" />
-            <span>${p.label}</span>
-          </label>`).join('');
-
-        formCont.innerHTML = `
-          <p class="text-xs font-bold text-slate-700">Crear nuevo usuario y permisos</p>
-          <div class="grid grid-cols-2 gap-2">
-            <input id="usrNombre" placeholder="Nombre completo" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50" />
-            <input id="usrLogin" placeholder="Usuario (login)" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50" />
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <input id="usrPass" type="text" placeholder="Contraseña" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50" />
-            <select id="usrRol" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50 font-semibold">
-              <option value="CONDUCTOR">CONDUCTOR</option>
-              <option value="ADMIN">ADMIN</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Vincular a conductor (opcional)</label>
-            <select id="usrConductorId" onchange="onVincularConductorUsuario()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50">
-              <option value="">-- Ninguno --</option>
-              ${state.conductores.map(c => `<option value="${c.id}">${c.nombre} (${c.placa})</option>`).join('')}
-            </select>
-          </div>
-          <div class="grid grid-cols-2 gap-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200">${permsChecks}</div>
-          <button type="button" onclick="guardarNuevoUsuario()" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">+ Crear usuario</button>`;
-
-        listaCont.innerHTML = (state.usuarios || []).map((u, idx) => `
-          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2.5">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <p class="text-xs font-extrabold text-slate-900">${u.nombre} <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-900 text-amber-400 text-[9px]">${u.rol}</span></p>
-                <p class="text-[11px] text-slate-500">Usuario: <strong>${u.usuario}</strong> • Pass: <strong>${u.password}</strong></p>
-              </div>
-              ${u.id !== 'u-admin' ? `<button type="button" onclick="eliminarUsuario(${idx})" class="text-red-500 text-xs font-bold">Eliminar</button>` : ''}
-            </div>
-            <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-100">
-              ${PERMISOS_CATALOGO.map(p => `
-                <label class="flex items-center gap-1.5 text-[11px] text-slate-700">
-                  <input type="checkbox" ${u.permisos && u.permisos[p.key] ? 'checked' : ''} ${u.rol === 'ADMIN' ? 'disabled' : ''} onchange="togglePermisoUsuario('${u.id}', '${p.key}', this.checked)" class="accent-amber-500" />
-                  <span class="${u.rol === 'ADMIN' ? 'text-slate-400' : ''}">${p.label}</span>
-                </label>`).join('')}
-            </div>
-          </div>`).join('');
-        return;
-      }
-
-      if (tabCatalogoActual === 'conductores') {
-        const cfg = state.configNomina || { salarioBase: 1750905, saludPct: 4, pensionPct: 4 };
-        formCont.innerHTML = `
-          <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2 mb-2">
-            <p class="text-[11px] font-extrabold uppercase text-blue-900">Parámetros globales (aplican a todos)</p>
-            <div class="grid grid-cols-3 gap-2">
-              <div>
-                <label class="block text-[10px] font-semibold text-blue-800">Salud %</label>
-                <input type="number" id="global-salud-pct" step="0.1" min="0" max="100" value="${cfg.saludPct ?? 4}" class="w-full rounded-lg border border-blue-200 px-2.5 py-1.5 text-xs font-bold bg-white" />
-              </div>
-              <div>
-                <label class="block text-[10px] font-semibold text-blue-800">Pensión %</label>
-                <input type="number" id="global-pension-pct" step="0.1" min="0" max="100" value="${cfg.pensionPct ?? 4}" class="w-full rounded-lg border border-blue-200 px-2.5 py-1.5 text-xs font-bold bg-white" />
-              </div>
-              <div class="flex items-end">
-                <button type="button" onclick="guardarSaludPensionGlobal()" class="w-full bg-blue-900 hover:bg-blue-800 text-white text-[11px] font-bold rounded-lg py-1.5 px-2">Guardar %</button>
-              </div>
-            </div>
-          </div>
-          <p class="text-xs font-bold text-slate-700">${editingConductorIdx !== null ? 'Editar conductor' : 'Agregar conductor'}</p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input type="text" id="cat-c-nombre" placeholder="Nombre conductor" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-            <input type="text" id="cat-c-cedula" placeholder="Cédula" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
-            <input type="text" id="cat-c-placa" placeholder="Placa (Ej: SON534)" class="rounded-xl border border-slate-300 px-3 py-2 text-xs uppercase font-semibold" />
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            <input type="number" id="cat-c-comision" step="0.1" min="0" max="100" placeholder="% Comisión" class="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" />
-            <input type="text" id="cat-c-salario" inputmode="numeric" oninput="formatearInputMoneda(this)" placeholder="Salario $" class="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" />
-            <input type="number" id="cat-c-dias" min="0" max="31" step="1" placeholder="Días lab." class="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" />
-          </div>
-          <label class="flex items-center gap-2 text-xs font-semibold text-blue-900 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 cursor-pointer">
-            <input type="checkbox" id="cat-c-agua" class="accent-blue-600 w-4 h-4" />
-            <span>Transporta agua (Origen fijo: Parqueadero / Destino: Planta)</span>
-          </label>
-          <div class="flex gap-2">
-            ${editingConductorIdx !== null ? `<button type="button" onclick="cancelarEdicionConductor()" class="px-3 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">Cancelar</button>` : ''}
-            <button type="button" onclick="agregarConductor()" class="flex-1 bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2.5 px-3">${editingConductorIdx !== null ? 'Guardar cambios' : '+ Agregar conductor'}</button>
-          </div>`;
-        listaCont.innerHTML = state.conductores.map((c, idx) => `
-          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs gap-2">
-            <div class="min-w-0">
-              <p class="font-bold text-slate-800 truncate">${c.nombre}</p>
-              <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px]">
-                ${c.cedula ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">CC: ${c.cedula}</span>` : ''}
-                <span class="px-2 py-0.5 rounded bg-slate-100 font-extrabold text-slate-700">${c.placa}</span>
-                ${c.transportaAgua ? `<span class="px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 font-bold"><i class="fa-solid fa-droplet mr-0.5"></i>Agua</span>` : ''}
-                <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 font-bold">Com: ${c.comisionPct ?? 8}%</span>
-                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">Sal: $${fmtCOP(c.salario || 0)}</span>
-                <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold">Días: ${c.diasTrabajados ?? 15}</span>
-              </div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="editarConductor(${idx})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"><i class="fa-solid fa-pen"></i></button>
-              <button type="button" onclick="eliminarConductor(${idx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
-            </div>
-          </div>`).join('');
-      } else if (tabCatalogoActual === 'empresas') {
-        formCont.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input type="text" id="cat-e-nit" placeholder="NIT" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-            <input type="text" id="cat-e-nombre" placeholder="Razón social" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-            <button type="button" onclick="agregarEmpresaCatalogo()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
-          </div>`;
-        listaCont.innerHTML = state.empresas.map((e, idx) => `
-          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs gap-2">
-            <div class="min-w-0">
-              <p class="font-bold text-slate-800 truncate">${e.nombre}</p>
-              <span class="text-slate-500 text-[11px]">NIT: ${e.nit}</span>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="editarEmpresaCatalogo(${idx})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"><i class="fa-solid fa-pen"></i></button>
-              <button type="button" onclick="eliminarEmpresaCatalogo(${idx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
-            </div>
-          </div>`).join('');
-      } else {
-        formCont.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input type="text" id="cat-t-nit" placeholder="NIT" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-            <input type="text" id="cat-t-nombre" placeholder="Nombre tercero" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
-            <button type="button" onclick="agregarTerceroCatalogo()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
-          </div>`;
-        listaCont.innerHTML = state.terceros.map((t, idx) => `
-          <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs gap-2">
-            <div class="min-w-0">
-              <p class="font-bold text-slate-800 truncate">${t.nombre}</p>
-              <span class="text-slate-500 text-[11px]">NIT: ${t.nit}</span>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="editarTerceroCatalogo(${idx})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"><i class="fa-solid fa-pen"></i></button>
-              <button type="button" onclick="eliminarTerceroCatalogo(${idx})" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
-            </div>
-          </div>`).join('');
-      }
-    }
-
-    function editarConductor(idx) {
-      const c = state.conductores[idx];
-      if (!c) return;
-      editingConductorIdx = idx;
-      renderCatalogos();
-      document.getElementById('cat-c-nombre').value = c.nombre || '';
-      const inpCed = document.getElementById('cat-c-cedula');
-      if (inpCed) inpCed.value = c.cedula || '';
-      document.getElementById('cat-c-placa').value = c.placa || '';
-      const inpCom = document.getElementById('cat-c-comision');
-      const inpSal = document.getElementById('cat-c-salario');
-      const inpDias = document.getElementById('cat-c-dias');
-      const inpAgua = document.getElementById('cat-c-agua');
-      if (inpCom) inpCom.value = c.comisionPct ?? 8;
-      if (inpSal) inpSal.value = c.salario ? '$' + fmtCOP(c.salario) : '';
-      if (inpDias) inpDias.value = c.diasTrabajados ?? 15;
-      if (inpAgua) inpAgua.checked = Boolean(c.transportaAgua);
-      document.getElementById('cat-c-nombre').focus();
-    }
-
-    function cancelarEdicionConductor() {
-      editingConductorIdx = null;
-      renderCatalogos();
-    }
-
-    function guardarSaludPensionGlobal() {
-      const saludPct = parseFloat(document.getElementById('global-salud-pct').value) || 0;
-      const pensionPct = parseFloat(document.getElementById('global-pension-pct').value) || 0;
-      state.configNomina = Object.assign({}, state.configNomina || {}, { saludPct, pensionPct });
-      saveState();
-      showToast(`Salud (${saludPct}%) y Pensión (${pensionPct}%) guardados para todos.`);
-    }
-
-    function eliminarConductor(idx) {
-      openConfirm('Eliminar conductor', '¿Seguro que deseas eliminar este conductor del catálogo?', () => {
-        state.conductores.splice(idx, 1);
-        saveState();
-        renderCatalogos();
-        showToast('Conductor eliminado.');
+      cont.querySelectorAll('img.foto-lazy').forEach(img => {
+        aplicarFotoEnImg(img, img.dataset.fotoRef);
       });
     }
 
@@ -2933,9 +2611,10 @@
           <i class="fa-solid fa-camera"></i>
           <input type="file" accept="image/*" capture="environment" onchange="previewFotoFila(event, this)" class="hidden" />
         </label>
-        <img class="fila-foto-preview ${foto ? '' : 'hidden'} w-8 h-8 object-cover rounded-lg border border-slate-300 shrink-0" src="${foto || ''}" alt="Remisión" />
+        <img class="fila-foto-preview ${foto ? '' : 'hidden'} w-8 h-8 object-cover rounded-lg border border-slate-300 shrink-0" alt="Remisión" />
         <button type="button" onclick="this.parentElement.remove()" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`;
       cont.appendChild(div);
+      if (foto) aplicarFotoEnImg(div.querySelector('.fila-foto-preview'), foto);
     }
 
     async function previewFotoFila(event, input) {
@@ -2943,9 +2622,11 @@
       if (!file) return;
       const row = input.closest('.f-remision-row, .f-comb-row');
       if (!row) return;
+      const tipo = row.classList.contains('f-remision-row') ? 'remision' : 'combustible';
       try {
         const base64 = await comprimirImagen(file, 900, 0.6);
-        row.dataset.foto = base64;
+        const fotoRef = await guardarFotoSeparada(base64, tipo);
+        row.dataset.foto = fotoRef;
         const img = row.querySelector('.fila-foto-preview');
         if (img) {
           img.src = base64;
@@ -2979,9 +2660,10 @@
           <i class="fa-solid fa-camera"></i>
           <input type="file" accept="image/*" capture="environment" onchange="previewFotoFila(event, this)" class="hidden" />
         </label>
-        <img class="fila-foto-preview ${foto ? '' : 'hidden'} w-8 h-8 object-cover rounded-lg border border-slate-300 shrink-0" src="${foto || ''}" alt="Combustible" />
+        <img class="fila-foto-preview ${foto ? '' : 'hidden'} w-8 h-8 object-cover rounded-lg border border-slate-300 shrink-0" alt="Combustible" />
         <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`;
       cont.appendChild(div);
+      if (foto) aplicarFotoEnImg(div.querySelector('.fila-foto-preview'), foto);
     }
 
     function setTipoFactura(conFac) {
@@ -3067,10 +2749,11 @@
       const file = event.target.files[0];
       if (!file) return;
       try {
-        formFotoBase64 = await comprimirImagen(file, 900, 0.6);
+        const base64 = await comprimirImagen(file, 900, 0.6);
+        formFotoBase64 = await guardarFotoSeparada(base64, 'gasto');
         const img = document.getElementById('g-foto-preview');
         if (img) {
-          img.src = formFotoBase64;
+          img.src = base64;
           img.classList.remove('hidden');
         }
       } catch (err) {
@@ -3166,53 +2849,296 @@
       irAVista('form');
     }
 
-    function openFormViaje(id) {
+    function guardarViaje() {
+      const idActual = document.getElementById('f-id').value.trim();
+      const numero = document.getElementById('f-numero').value.trim();
+      const fecha = document.getElementById('f-fecha').value;
+      const condId = document.getElementById('f-conductor').value;
+      const cond = (state.conductores || []).find(c => c.id === condId);
+      const placa = document.getElementById('f-placa').value.trim().toUpperCase();
+      const origen = document.getElementById('f-origen').value.trim();
+      const destino = document.getElementById('f-destino').value.trim();
+      const empresaNit = document.getElementById('f-empresa-nit').value.trim();
+      const empresaNombre = document.getElementById('f-empresa-nombre').value.trim() || document.getElementById('f-empresa-search').value.trim();
+      if (!numero || !fecha || !origen || !destino || !empresaNombre) {
+        showToast('Completa todos los campos obligatorios (*).', 'warning');
+        return;
+      }
+
+      if (esConductorAgua(condId) && destino) {
+        state.plantas = state.plantas || [];
+        if (!state.plantas.some(p => p.toLowerCase() === destino.toLowerCase())) {
+          state.plantas.push(destino);
+        }
+      }
+
+      const remisionesFotos = [];
+      const remisiones = [];
+      document.querySelectorAll('.f-remision-row').forEach(row => {
+        const val = row.querySelector('.f-remision-input')?.value.trim() || '';
+        const foto = row.dataset.foto || '';
+        if (val || foto) {
+          remisionesFotos.push({ numero: val, foto });
+          if (val) remisiones.push(val);
+        }
+      });
+
+      const anticipos = [];
+      document.querySelectorAll('#anticipos-container > div').forEach(row => {
+        const f = row.querySelector('.f-anticipo-fecha')?.value || fecha;
+        const v = parseCOP(row.querySelector('.f-anticipo-valor')?.value);
+        if (v > 0) anticipos.push({ fecha: f, valor: v });
+      });
+
+      const combustible = [];
+      document.querySelectorAll('.f-comb-row').forEach(row => {
+        const g = parseFloat(row.querySelector('.f-comb-gal')?.value) || 0;
+        const v = parseCOP(row.querySelector('.f-comb-val')?.value);
+        const foto = row.dataset.foto || '';
+        if (g > 0 || v > 0 || foto) combustible.push({ galones: g, valor: v, foto });
+      });
+
+      const prevIdx = idActual ? (state.viajes || []).findIndex(v => v.id === idActual) : -1;
+      const prevViaje = prevIdx !== -1 ? state.viajes[prevIdx] : null;
+      const valorViajeInput = currentUser?.rol === 'ADMIN'
+        ? parseCOP(document.getElementById('f-valor-viaje').value)
+        : (prevViaje ? (Number(prevViaje.valorViaje) || 0) : 0);
+
+      const viajeObj = Object.assign({}, prevViaje || {}, {
+        id: idActual || ('v-' + Date.now()),
+        numero,
+        fecha,
+        conductorId: condId,
+        conductorNombre: cond ? cond.nombre : (prevViaje?.conductorNombre || ''),
+        placaSnapshot: placa || (cond ? cond.placa : ''),
+        origen,
+        destino,
+        empresaNit,
+        empresaNombre,
+        valorViaje: valorViajeInput,
+        toneladas: document.getElementById('f-toneladas').value.trim(),
+        remisiones,
+        remisionesFotos,
+        anticipos,
+        combustible,
+        gastos: JSON.parse(JSON.stringify(formGastosTemp || []))
+      });
+
+      if (prevIdx !== -1) state.viajes[prevIdx] = viajeObj;
+      else {
+        state.viajes = state.viajes || [];
+        state.viajes.push(viajeObj);
+      }
+
+      saveState();
+      showToast(prevIdx !== -1 ? 'Viaje actualizado.' : 'Viaje guardado.');
+      irAVista('inicio');
+    }
+
+    function verViaje(id) {
       const v = (state.viajes || []).find(x => x.id === id);
       if (!v) return;
-      poblarSelectsBase();
-      document.getElementById('form-title').textContent = `Editar Viaje ${v.numero}`;
-      document.getElementById('f-id').value = v.id;
-      document.getElementById('f-numero').value = v.numero || '';
-      document.getElementById('f-fecha').value = v.fecha || '';
-      const esCond = Boolean(currentUser && currentUser.rol === 'CONDUCTOR');
-      const selCond = document.getElementById('f-conductor');
-      const inpPlaca = document.getElementById('f-placa');
-      selCond.value = v.conductorId || '';
-      selCond.disabled = esCond;
-      selCond.classList.toggle('bg-slate-100', esCond);
-      selCond.classList.toggle('text-slate-600', esCond);
-      selCond.classList.toggle('cursor-not-allowed', esCond);
-      inpPlaca.value = v.placaSnapshot || '';
-      inpPlaca.readOnly = esCond;
-      inpPlaca.classList.toggle('bg-slate-100', esCond);
-      inpPlaca.classList.toggle('text-slate-600', esCond);
-      inpPlaca.classList.toggle('cursor-not-allowed', esCond);
-      document.getElementById('f-origen').value = v.origen || '';
-      document.getElementById('f-destino').value = v.destino || '';
-      aplicarModoAguaUI(v.conductorId);
-      if (v.empresaNombre) seleccionarEmpresa(v.empresaNit || '', v.empresaNombre); else limpiarEmpresaSeleccionada();
+      currentViewingViajeId = id;
+      const t = calcularTotalesViaje(v);
+      document.getElementById('v-numero').textContent = v.numero || '';
+      document.getElementById('v-fecha').textContent = fmtFechaCorta(v.fecha);
+      document.getElementById('v-empresa').textContent = v.empresaNombre || '';
+      document.getElementById('v-placa').textContent = v.placaSnapshot || '';
+      document.getElementById('v-conductor').textContent = v.conductorNombre || '';
+      document.getElementById('v-remisiones').textContent = (v.remisiones || []).join(', ');
+      document.getElementById('v-origen').textContent = v.origen || '';
+      document.getElementById('v-destino').textContent = v.destino || '';
+      document.getElementById('v-valor-viaje').textContent = currentUser?.rol === 'ADMIN' && v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '-';
+      document.getElementById('v-toneladas').textContent = v.toneladas || '-';
 
-      const valWrap = document.getElementById('valor-viaje-wrapper');
-      if (valWrap) valWrap.classList.toggle('hidden', currentUser?.rol !== 'ADMIN');
-      document.getElementById('f-valor-viaje').value = v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '';
-      document.getElementById('f-toneladas').value = v.toneladas || '';
+      const antBody = document.getElementById('v-anticipos-body');
+      antBody.innerHTML = (v.anticipos && v.anticipos.length)
+        ? v.anticipos.map(a => `<tr><td class="px-1.5 py-1">${fmtFechaCorta(a.fecha)}</td><td class="px-1.5 py-1 text-right font-bold">$${fmtCOP(a.valor)}</td></tr>`).join('')
+        : `<tr><td colspan="2" class="px-1.5 py-1 text-center text-slate-400">Sin anticipos</td></tr>`;
 
-      document.getElementById('remisiones-container').innerHTML = '';
-      if (v.remisionesFotos && v.remisionesFotos.length) {
-        v.remisionesFotos.forEach(rf => agregarFilaRemision(rf.numero || '', rf.foto || ''));
-      } else {
-        (v.remisiones && v.remisiones.length ? v.remisiones : ['']).forEach(r => agregarFilaRemision(r, ''));
+      const combBody = document.getElementById('v-combustible-body');
+      combBody.innerHTML = (v.combustible && v.combustible.length)
+        ? v.combustible.map(c => `<tr><td class="px-1.5 py-1">${c.galones || 0} gal</td><td class="px-1.5 py-1 text-right font-bold">$${fmtCOP(c.valor)}</td></tr>`).join('')
+        : `<tr><td colspan="2" class="px-1.5 py-1 text-center text-slate-400">Sin combustible</td></tr>`;
+
+      document.getElementById('v-peajes-cant').textContent = t.cantPeajes;
+      document.getElementById('v-peajes-total').textContent = fmtCOP(t.totalPeajes);
+
+      const gBody = document.getElementById('v-gastos-body');
+      const otros = (v.gastos || []).filter(g => g.concepto !== 'Peaje');
+      gBody.innerHTML = otros.length
+        ? otros.map(g => `<tr><td colspan="2" class="px-2 py-1"><strong>${g.concepto}:</strong> ${g.descripcion}</td><td class="px-2 py-1 text-right font-bold">$${fmtCOP(g.total)}</td></tr>`).join('')
+        : `<tr><td colspan="3" class="px-2 py-1 text-center text-slate-400">Sin otros gastos</td></tr>`;
+
+      document.getElementById('v-total-gastos').textContent = fmtCOP(t.totalGastos);
+      const btnEdit = document.getElementById('btnVerEditar');
+      if (btnEdit) btnEdit.classList.toggle('hidden', !tienePermiso('editar_viajes'));
+      irAVista('ver');
+    }
+
+    function editarViajeActual() {
+      if (currentViewingViajeId) openFormViaje(currentViewingViajeId);
+    }
+
+    function descargarFichaPNG() {
+      const el = document.getElementById('ficha-capture');
+      if (!el || typeof html2canvas === 'undefined') return;
+      html2canvas(el, { scale: 2, backgroundColor: '#f8fafc' }).then(canvas => {
+        const a = document.createElement('a');
+        a.download = `Viaje_${document.getElementById('v-numero').textContent || 'comprobante'}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+        showToast('Comprobante PNG descargado.');
+      }).catch(() => showToast('No se pudo generar la imagen.', 'error'));
+    }
+
+    function cambiarTabCatalogo(tab) {
+      tabCatalogoActual = tab;
+      ['conductores', 'empresas', 'terceros', 'conceptos', 'usuarios'].forEach(t => {
+        const btn = document.getElementById(`catTab-${t}`);
+        if (btn) {
+          btn.className = t === tab
+            ? 'flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition bg-white text-slate-900 shadow-sm'
+            : 'flex-1 py-2 px-3 rounded-lg text-xs font-bold whitespace-nowrap transition text-slate-600';
+        }
+      });
+      renderCatalogos();
+    }
+
+    function editarConductorCatalogo(idx) {
+      editingConductorIdx = idx;
+      renderCatalogos();
+    }
+
+    function eliminarConductorCatalogo(idx) {
+      openConfirm('Eliminar conductor', '¿Seguro que deseas eliminar este conductor?', () => {
+        state.conductores.splice(idx, 1);
+        saveState();
+        renderCatalogos();
+        showToast('Conductor eliminado.');
+      });
+    }
+
+    function renderCatalogos() {
+      const formCont = document.getElementById('catFormContainer');
+      const listCont = document.getElementById('catListaContainer');
+      const impBox = document.getElementById('catImportBox');
+      if (!formCont || !listCont) return;
+      if (impBox) impBox.classList.toggle('hidden', tabCatalogoActual === 'conceptos' || tabCatalogoActual === 'usuarios');
+
+      if (tabCatalogoActual === 'conductores') {
+        const editObj = editingConductorIdx !== null ? state.conductores[editingConductorIdx] : null;
+        formCont.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" id="cat-c-nombre" value="${editObj?.nombre || ''}" placeholder="Nombre completo *" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="cat-c-cedula" value="${editObj?.cedula || ''}" placeholder="Cédula" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="cat-c-placa" value="${editObj?.placa || ''}" placeholder="Placa *" class="rounded-xl border border-slate-300 px-3 py-2 text-xs uppercase font-bold" />
+            <input type="number" id="cat-c-comision" value="${editObj?.comisionPct ?? 8}" placeholder="% Comisión" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="cat-c-salario" inputmode="numeric" value="${editObj?.salario ? '$' + fmtCOP(editObj.salario) : ''}" oninput="formatearInputMoneda(this)" placeholder="Salario base mensual" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="number" id="cat-c-dias" value="${editObj?.diasTrabajados ?? 15}" placeholder="Días corte" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+          </div>
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 pt-1">
+            <input type="checkbox" id="cat-c-agua" ${editObj?.transportaAgua ? 'checked' : ''} class="accent-blue-600 w-4 h-4" />
+            Transporta agua (Origen fijo: Parqueadero, Destino: Planta)
+          </label>
+          <div class="flex gap-2">
+            <button type="button" onclick="agregarConductor()" class="px-4 py-2 rounded-xl bg-slate-900 text-amber-400 text-xs font-bold">${editObj ? 'Actualizar' : '+ Agregar'}</button>
+            ${editObj ? `<button type="button" onclick="editingConductorIdx=null; renderCatalogos();" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">Cancelar</button>` : ''}
+          </div>`;
+        listCont.innerHTML = (state.conductores || []).map((c, i) => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <p class="font-extrabold text-slate-900">${c.nombre} <span class="text-slate-500 font-bold">(${c.placa})</span> ${c.transportaAgua ? '<span class="ml-1 text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded-full font-bold">Agua</span>' : ''}</p>
+              <p class="text-[10px] text-slate-500">CC: ${c.cedula || '-'} • Comisión: ${c.comisionPct ?? 0}% • Salario: $${fmtCOP(c.salario || 0)}</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="editarConductorCatalogo(${i})" class="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-bold"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="eliminarConductorCatalogo(${i})" class="px-2.5 py-1.5 rounded-lg bg-red-50 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>`).join('');
+        return;
       }
-      document.getElementById('anticipos-container').innerHTML = '';
-      (v.anticipos && v.anticipos.length ? v.anticipos : [{ fecha: v.fecha, valor: '' }]).forEach(a => agregarFilaAnticipo(a.fecha, a.valor));
-      document.getElementById('combustible-container').innerHTML = '';
-      (v.combustible && v.combustible.length ? v.combustible : [{ galones: '', valor: '' }]).forEach(c => agregarFilaCombustible(c.galones, c.valor, c.foto || ''));
 
-      formGastosTemp = JSON.parse(JSON.stringify(v.gastos || []));
-      setTipoFactura(true);
-      renderGastosAgregados();
-      recalcularResumenForm();
-      irAVista('form');
+      if (tabCatalogoActual === 'empresas') {
+        formCont.innerHTML = `
+          <div class="flex gap-2">
+            <input type="text" id="cat-e-nit" placeholder="NIT *" class="w-32 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="cat-e-nombre" placeholder="Razón social *" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <button type="button" onclick="agregarEmpresaCatalogo()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-amber-400 text-xs font-bold">+ Agregar</button>
+          </div>`;
+        listCont.innerHTML = (state.empresas || []).map((e, i) => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between text-xs">
+            <span><strong>${e.nombre}</strong> <span class="text-slate-400">(${e.nit})</span></span>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="editarEmpresaCatalogo(${i})" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="eliminarEmpresaCatalogo(${i})" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>`).join('');
+        return;
+      }
+
+      if (tabCatalogoActual === 'terceros') {
+        formCont.innerHTML = `
+          <div class="flex gap-2">
+            <input type="text" id="cat-t-nit" placeholder="NIT *" class="w-32 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="cat-t-nombre" placeholder="Nombre tercero *" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <button type="button" onclick="agregarTerceroCatalogo()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-amber-400 text-xs font-bold">+ Agregar</button>
+          </div>`;
+        listCont.innerHTML = (state.terceros || []).map((t, i) => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between text-xs">
+            <span><strong>${t.nombre}</strong> <span class="text-slate-400">(${t.nit})</span></span>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="editarTerceroCatalogo(${i})" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold"><i class="fa-solid fa-pen"></i></button>
+              <button type="button" onclick="eliminarTerceroCatalogo(${i})" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>`).join('');
+        return;
+      }
+
+      if (tabCatalogoActual === 'conceptos') {
+        formCont.innerHTML = `
+          <div class="flex gap-2">
+            <input type="text" id="cat-con-nombre" placeholder="Nuevo concepto de gasto *" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <button type="button" onclick="agregarConceptoCatalogo()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-amber-400 text-xs font-bold">+ Agregar</button>
+          </div>`;
+        listCont.innerHTML = obtenerConceptos().map((c, i) => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-800">${c}</span>
+            <button type="button" onclick="eliminarConceptoCatalogo(${i})" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>
+          </div>`).join('');
+        return;
+      }
+
+      if (tabCatalogoActual === 'usuarios') {
+        const condOpts = (state.conductores || []).map(c => `<option value="${c.id}">${c.nombre} (${c.placa})</option>`).join('');
+        formCont.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select id="usrConductorId" onchange="onVincularConductorUsuario()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+              <option value="">-- Vincular conductor (opcional) --</option>${condOpts}
+            </select>
+            <select id="usrRol" class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+              <option value="CONDUCTOR">CONDUCTOR</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+            <input type="text" id="usrNombre" placeholder="Nombre *" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="usrLogin" placeholder="Usuario *" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="usrPass" placeholder="Contraseña *" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            ${PERMISOS_CATALOGO.map(p => `<label class="flex items-center gap-1 text-[11px] font-semibold text-slate-600"><input type="checkbox" class="usr-perm accent-amber-500" data-perm="${p.key}" ${p.key === 'crear_viajes' || p.key === 'editar_viajes' ? 'checked' : ''} /> ${p.label}</label>`).join('')}
+          </div>
+          <button type="button" onclick="guardarNuevoUsuario()" class="px-4 py-2 rounded-xl bg-slate-900 text-amber-400 text-xs font-bold">+ Crear usuario</button>`;
+        listCont.innerHTML = (state.usuarios || []).map((u, i) => `
+          <div class="bg-white rounded-xl p-3 border border-slate-200 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <div><p class="font-extrabold text-slate-900">${u.nombre} <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100">${u.rol}</span></p><p class="text-[10px] text-slate-500">Usuario: ${u.usuario} • Clave: ${u.password}</p></div>
+              ${u.id !== 'u-admin' ? `<button type="button" onclick="eliminarUsuario(${i})" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 font-bold"><i class="fa-solid fa-trash"></i></button>` : ''}
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1 border-t border-slate-100">
+              ${PERMISOS_CATALOGO.map(p => `<label class="flex items-center gap-1 text-[10px] text-slate-600"><input type="checkbox" onchange="togglePermisoUsuario('${u.id}', '${p.key}', this.checked)" ${u.permisos && u.permisos[p.key] ? 'checked' : ''} ${u.rol === 'ADMIN' ? 'disabled' : ''} /> ${p.label}</label>`).join('')}
+            </div>
+          </div>`).join('');
+      }
     }
 
     function eliminarViaje(id) {
@@ -3249,7 +3175,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBC8KEpL18U_n5CsSdsetrpHvNOj9gva6Y",
@@ -3259,11 +3185,39 @@
       messagingSenderId: "506052512423",
       appId: "1:506052512423:web:7bfd948b5a44d4ef44e982"
     };
-
     const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
     const auth = getAuth(app);
-    const STATE_DOC_REF = doc(db, 'artifacts', 'transportal-liquidaciones', 'public', 'data', 'app_state', 'principal');
+    const db = getFirestore(app);
+    const STATE_DOC_REF = doc(db, 'artifacts', 'transportal-liquidaciones', 'public', 'data', 'estado', 'principal');
+    window.uploadFotoToCloud = async function (fotoId, base64Data, meta = {}) {
+      if (!auth.currentUser) return false;
+      try {
+        const fotoRef = doc(db, 'artifacts', 'transportal-liquidaciones', 'public', 'data', 'fotos', fotoId);
+        await setDoc(fotoRef, {
+          data: base64Data,
+          fecha: meta.fecha || new Date().toISOString().slice(0, 10),
+          placa: meta.placa || 'SINPLACA',
+          tipo: meta.tipo || 'soporte',
+          createdAt: new Date().toISOString()
+        });
+        return true;
+      } catch (err) {
+        console.warn('Error al subir foto separada:', err);
+        return false;
+      }
+    };
+
+    window.fetchFotoFromCloud = async function (fotoId) {
+      if (!auth.currentUser) return null;
+      try {
+        const fotoRef = doc(db, 'artifacts', 'transportal-liquidaciones', 'public', 'data', 'fotos', fotoId);
+        const snap = await getDoc(fotoRef);
+        return snap.exists() ? (snap.data().data || null) : null;
+      } catch (err) {
+        console.warn('Error al cargar foto separada:', err);
+        return null;
+      }
+    };
 
     let isCloudReady = false;
     let isApplyingRemote = false;
