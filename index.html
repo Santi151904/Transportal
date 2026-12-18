@@ -1058,9 +1058,12 @@
       if (currentUser.conductorId) {
         const cid = String(currentUser.conductorId).trim();
         const uNombre = String(currentUser.nombre || '').trim().toLowerCase();
+        const condObj = (state.conductores || []).find(c => String(c.id || '').trim() === cid);
+        const condPlaca = String(condObj?.placa || '').trim().toUpperCase();
         return todos.filter(v =>
           String(v.conductorId || '').trim() === cid ||
-          (uNombre && String(v.conductorNombre || '').trim().toLowerCase() === uNombre)
+          (uNombre && String(v.conductorNombre || '').trim().toLowerCase() === uNombre) ||
+          (condPlaca && String(v.placaSnapshot || '').trim().toUpperCase() === condPlaca)
         );
       }
       return todos;
@@ -2207,8 +2210,11 @@
 
       const fecha = document.getElementById('f-fecha').value;
       const numero = document.getElementById('f-numero').value.trim();
-      const conductorId = document.getElementById('f-conductor').value;
-      const conductorNombre = state.conductores.find(c => c.id === conductorId)?.nombre || '';
+      let conductorId = document.getElementById('f-conductor').value;
+      if (!conductorId && currentUser && currentUser.rol === 'CONDUCTOR' && currentUser.conductorId) {
+        conductorId = currentUser.conductorId;
+      }
+      const conductorNombre = state.conductores.find(c => c.id === conductorId)?.nombre || (currentUser?.nombre || '');
       const placaSnapshot = document.getElementById('f-placa').value.trim().toUpperCase();
       const origen = document.getElementById('f-origen').value.trim();
       const destino = document.getElementById('f-destino').value.trim();
@@ -3282,9 +3288,17 @@
     window.syncToCloud = async function (currentState) {
       if (!isCloudReady || isApplyingRemote || !auth.currentUser) return;
       try {
+        const payload = JSON.stringify(currentState);
+        if (payload.length > 950000) {
+          updateSyncBadge('error', 'Muy pesado');
+          if (typeof showToast === 'function') {
+            showToast('Límite de 1 MB alcanzado en la nube por fotos. Elimina fotos antiguas o viajes ya liquidados.', 'error');
+          }
+          return;
+        }
         updateSyncBadge('pending', 'Guardando...');
         await setDoc(STATE_DOC_REF, {
-          payload: JSON.stringify(currentState),
+          payload,
           updatedAt: new Date().toISOString()
         });
         updateSyncBadge('ok', 'Nube ✓');
