@@ -266,7 +266,7 @@
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
             <div class="flex items-center justify-between">
               <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Remisiones / Folios</h3>
-              <button type="button" onclick="agregarFilaRemision('')" class="text-xs font-bold text-blue-900 hover:underline">+ Agregar</button>
+              <button type="button" onclick="agregarFilaRemision('', '')" class="text-xs font-bold text-blue-900 hover:underline">+ Agregar</button>
             </div>
             <div id="remisiones-container" class="space-y-2"></div>
           </div>
@@ -1055,7 +1055,14 @@
       const todos = state.viajes || [];
       if (!currentUser) return [];
       if (currentUser.rol === 'ADMIN' || tienePermiso('ver_todos_los_viajes')) return todos;
-      if (currentUser.conductorId) return todos.filter(v => v.conductorId === currentUser.conductorId);
+      if (currentUser.conductorId) {
+        const cid = String(currentUser.conductorId).trim();
+        const uNombre = String(currentUser.nombre || '').trim().toLowerCase();
+        return todos.filter(v =>
+          String(v.conductorId || '').trim() === cid ||
+          (uNombre && String(v.conductorNombre || '').trim().toLowerCase() === uNombre)
+        );
+      }
       return todos;
     }
 
@@ -1137,33 +1144,26 @@
       document.getElementById('headerUsuarioInfo').textContent = `${currentUser.nombre} • ${currentUser.rol}`;
       actualizarAvatarHeader();
 
-      const navCat = document.getElementById('nav-catalogos');
-      if (navCat) navCat.classList.toggle('hidden', currentUser.rol !== 'ADMIN');
       const navLiq = document.getElementById('nav-liquidado');
-      if (navLiq) navLiq.classList.toggle('hidden', currentUser.rol !== 'CONDUCTOR');
+      const navCat = document.getElementById('nav-catalogos');
       const btnCta = document.getElementById('btnCtaRegistrar');
+      if (navLiq) navLiq.classList.toggle('hidden', currentUser.rol === 'ADMIN');
+      if (navCat) navCat.classList.toggle('hidden', currentUser.rol !== 'ADMIN');
       if (btnCta) btnCta.classList.toggle('hidden', !tienePermiso('crear_viajes'));
 
-      adminSelectedConductorId = null;
       poblarSelectsBase();
       irAVista('inicio');
     }
 
     function irAVista(view) {
-      if (view === 'catalogos' && currentUser?.rol !== 'ADMIN') {
-        showToast('Acceso solo para administrador.', 'warning');
-        view = 'inicio';
-      }
       ['inicio', 'form', 'ver', 'catalogos', 'liquidado'].forEach(v => {
-        const el = document.getElementById('view-' + v);
-        if (el) el.classList.toggle('hidden', v !== view);
-        const navBtn = document.getElementById('nav-' + v);
-        if (navBtn) {
-          navBtn.className = v === view
+        const sec = document.getElementById(`view-${v}`);
+        if (sec) sec.classList.toggle('hidden', v !== view);
+        const nav = document.getElementById(`nav-${v}`);
+        if (nav) {
+          nav.className = v === view
             ? 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-amber-600 font-bold transition'
             : 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition';
-          if (v === 'catalogos' && currentUser?.rol !== 'ADMIN') navBtn.classList.add('hidden');
-          if (v === 'liquidado' && currentUser?.rol !== 'CONDUCTOR') navBtn.classList.add('hidden');
         }
       });
       if (view === 'inicio') renderInicio();
@@ -1208,20 +1208,22 @@
     function abrirModalLiquidarPeriodo() {
       if (!adminSelectedConductorId) return;
       const condObj = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+      const pendientes = (state.viajes || [])
+        .filter(v => v.conductorId === adminSelectedConductorId && !v.liquidado)
+        .slice()
+        .sort((a, b) => (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0));
+
       document.getElementById('liq-conductor-nombre').textContent = condObj ? condObj.nombre : 'Conductor';
-
       const hoy = new Date();
-      const selMes = document.getElementById('liq-mes');
-      const opcionesSet = new Set();
       const mesActualLabel = `${MESES_ES[hoy.getMonth()]} ${hoy.getFullYear()}`;
-      opcionesSet.add(mesActualLabel);
-
-      const pendientes = (state.viajes || []).filter(v => v.conductorId === adminSelectedConductorId && !v.liquidado);
+      const selMes = document.getElementById('liq-mes');
+      const opcionesSet = new Set([mesActualLabel]);
+      for (let i = -2; i <= 2; i++) {
+        const d = new Date(hoy.getFullYear(), hoy.getMonth() + i, 1);
+        opcionesSet.add(`${MESES_ES[d.getMonth()]} ${d.getFullYear()}`);
+      }
       pendientes.forEach(v => {
-        if (v.fecha) {
-          const info = obtenerClaveCorte(v.fecha);
-          if (info.labelMes && info.labelMes !== 'Sin fecha') opcionesSet.add(info.labelMes);
-        }
+        if (v.fecha) opcionesSet.add(obtenerClaveCorte(v.fecha).labelMes);
       });
 
       const opcionesOrdenadas = Array.from(opcionesSet).sort((a, b) => {
@@ -2138,9 +2140,35 @@
       const saldo = antic - totG;
       document.getElementById('res-anticipos').textContent = `$ ${fmtCOP(antic)}`;
       document.getElementById('res-gastos').textContent = `$ ${fmtCOP(totG)}`;
+      const badge = document.getElementById('form-total-gastos-badge');
+      if (badge) badge.textContent = `$ ${fmtCOP(otros)}`;
       const saldoEl = document.getElementById('res-saldo');
       saldoEl.textContent = `$ ${fmtCOP(saldo)}`;
       saldoEl.className = saldo >= 0 ? 'text-emerald-400' : 'text-amber-400';
+    }
+
+    function renderGastosAgregados() {
+      const cont = document.getElementById('gastos-agregados-list');
+      if (!cont) return;
+      if (formGastosTemp.length === 0) {
+        cont.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">No has agregado gastos aún.</p>`;
+        return;
+      }
+      cont.innerHTML = formGastosTemp.map((g, idx) => `
+        <div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            ${g.foto ? `<img src="${g.foto}" class="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0" alt="Soporte" />` : ''}
+            <div class="min-w-0">
+              <p class="font-bold text-slate-800 truncate">${g.concepto} • ${g.descripcion}</p>
+              <p class="text-[10px] text-slate-500 truncate">${g.conFactura ? 'Fac: ' + g.numFactura : 'Sin factura'} • ${g.terceroNombre || ''}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-extrabold text-amber-700">$${fmtCOP(g.total)}</span>
+            <button type="button" onclick="formGastosTemp.splice(${idx}, 1); renderGastosAgregados(); recalcularResumenForm();" class="text-red-500 hover:text-red-700 font-bold"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
     }
 
     function guardarViaje() {
@@ -2171,7 +2199,17 @@
         return;
       }
 
-      const remisiones = Array.from(document.querySelectorAll('.f-remision-input')).map(el => el.value.trim()).filter(Boolean);
+      const remisiones = [];
+      const remisionesFotos = [];
+      document.querySelectorAll('.f-remision-row').forEach(row => {
+        const val = row.querySelector('.f-remision-input').value.trim();
+        const foto = row.dataset.foto || '';
+        if (val || foto) {
+          if (val) remisiones.push(val);
+          remisionesFotos.push({ numero: val, foto });
+        }
+      });
+
       const anticipos = [];
       const aFechas = document.querySelectorAll('.f-anticipo-fecha');
       const aVals = document.querySelectorAll('.f-anticipo-valor');
@@ -2185,15 +2223,16 @@
         const gal = Number(row.querySelector('.f-comb-gal').value) || 0;
         const val = parseCOP(row.querySelector('.f-comb-val').value);
         const foto = row.dataset.foto || '';
-        if (val > 0) combustible.push({ galones: gal, valor: val, foto });
+        if (val > 0 || foto) combustible.push({ galones: gal, valor: val, foto });
       });
 
-      const viajeObj = {
+      const prevViaje = idExistente ? (state.viajes || []).find(v => v.id === idExistente) : null;
+      const viajeObj = Object.assign({}, prevViaje || {}, {
         id: idExistente || 'v-' + Date.now(),
         numero, fecha, conductorId, conductorNombre, placaSnapshot,
         origen, destino, empresaNit, empresaNombre, valorViaje, toneladas,
-        remisiones, anticipos, combustible, gastos: formGastosTemp
-      };
+        remisiones, remisionesFotos, anticipos, combustible, gastos: formGastosTemp
+      });
 
       const tot = calcularTotalesViaje(viajeObj);
       openConfirm(
@@ -2847,14 +2886,38 @@
       showToast('Empresa registrada.');
     }
 
-    function agregarFilaRemision(val = '') {
+    function agregarFilaRemision(val = '', foto = '') {
       const cont = document.getElementById('remisiones-container');
       const div = document.createElement('div');
-      div.className = 'flex items-center gap-2';
+      div.className = 'f-remision-row flex items-center gap-2';
+      div.dataset.foto = foto || '';
       div.innerHTML = `
         <input type="text" value="${val}" placeholder="N° Remisión o folio" class="f-remision-input flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+        <label class="cursor-pointer shrink-0 text-[11px] font-bold text-slate-700 bg-slate-50 border border-slate-300 hover:bg-slate-100 px-2.5 py-2 rounded-xl flex items-center gap-1" title="Foto de remisión">
+          <i class="fa-solid fa-camera"></i>
+          <input type="file" accept="image/*" capture="environment" onchange="previewFotoFila(event, this)" class="hidden" />
+        </label>
+        <img class="fila-foto-preview ${foto ? '' : 'hidden'} w-8 h-8 object-cover rounded-lg border border-slate-300 shrink-0" src="${foto || ''}" alt="Remisión" />
         <button type="button" onclick="this.parentElement.remove()" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`;
       cont.appendChild(div);
+    }
+
+    function previewFotoFila(event, input) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const row = input.closest('.f-remision-row, .f-comb-row');
+      if (!row) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const base64 = e.target.result;
+        row.dataset.foto = base64;
+        const img = row.querySelector('.fila-foto-preview');
+        if (img) {
+          img.src = base64;
+          img.classList.remove('hidden');
+        }
+      };
+      reader.readAsDataURL(file);
     }
 
     function agregarFilaAnticipo(fecha = '', val = '') {
@@ -2876,6 +2939,11 @@
       div.innerHTML = `
         <input type="number" step="0.01" value="${gal}" placeholder="Gal." class="f-comb-gal w-20 rounded-xl border border-slate-300 px-2.5 py-2 text-xs" />
         <input type="text" inputmode="numeric" value="${val ? '$' + fmtCOP(val) : ''}" oninput="formatearInputMoneda(this); recalcularResumenForm();" placeholder="$0" class="f-comb-val flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
+        <label class="cursor-pointer shrink-0 text-[11px] font-bold text-slate-700 bg-slate-50 border border-slate-300 hover:bg-slate-100 px-2.5 py-2 rounded-xl flex items-center gap-1" title="Foto de combustible">
+          <i class="fa-solid fa-camera"></i>
+          <input type="file" accept="image/*" capture="environment" onchange="previewFotoFila(event, this)" class="hidden" />
+        </label>
+        <img class="fila-foto-preview ${foto ? '' : 'hidden'} w-8 h-8 object-cover rounded-lg border border-slate-300 shrink-0" src="${foto || ''}" alt="Combustible" />
         <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>`;
       cont.appendChild(div);
     }
@@ -2947,16 +3015,16 @@
     }
 
     function onConceptoGastoChange() {
-      const c = document.getElementById('g-concepto').value;
-      const d = document.getElementById('g-descripcion');
-      if (!d.value.trim()) d.placeholder = c === 'Peaje' ? 'Ej: Peaje ruta...' : 'Descripción del gasto *';
+      const concepto = document.getElementById('g-concepto')?.value || '';
+      const desc = document.getElementById('g-descripcion');
+      if (desc && !desc.value.trim()) desc.placeholder = `Descripción (${concepto}) *`;
     }
 
     function recalcularTotalGasto() {
-      const sub = parseCOP(document.getElementById('g-subtotal').value);
-      const iva = parseCOP(document.getElementById('g-iva').value);
-      const tot = sub + iva;
-      document.getElementById('g-total').value = tot > 0 ? '$' + fmtCOP(tot) : '';
+      const sub = parseCOP(document.getElementById('g-subtotal')?.value);
+      const iva = parseCOP(document.getElementById('g-iva')?.value);
+      const tot = document.getElementById('g-total');
+      if (tot) tot.value = (sub + iva) > 0 ? '$' + fmtCOP(sub + iva) : '';
     }
 
     function previewFotoGasto(event) {
@@ -2966,8 +3034,10 @@
       reader.onload = e => {
         formFotoBase64 = e.target.result;
         const img = document.getElementById('g-foto-preview');
-        img.src = formFotoBase64;
-        img.classList.remove('hidden');
+        if (img) {
+          img.src = formFotoBase64;
+          img.classList.remove('hidden');
+        }
       };
       reader.readAsDataURL(file);
     }
@@ -2984,40 +3054,34 @@
       if (total <= 0) { showToast('Ingresa el valor total del gasto.', 'warning'); return; }
 
       formGastosTemp.push({
-        id: 'g-' + Date.now(), conFactura: formConFactura, numFactura: numFactura || '0',
-        concepto, cantidadPeajes: concepto === 'Peaje' ? 1 : 0, descripcion,
-        terceroNit: tNit, terceroNombre: tNom, subtotal: subtotal || total, iva, total, foto: formFotoBase64 || ''
+        id: 'g-' + Date.now(),
+        conFactura: formConFactura,
+        numFactura: numFactura || '0',
+        concepto,
+        cantidadPeajes: concepto === 'Peaje' ? 1 : 0,
+        descripcion,
+        terceroNit: tNit,
+        terceroNombre: tNom,
+        subtotal: subtotal || total,
+        iva,
+        total,
+        foto: formFotoBase64 || ''
       });
 
       document.getElementById('g-factura').value = formConFactura ? '' : '0';
-      if (formConFactura) limpiarTerceroSeleccionado();
       document.getElementById('g-descripcion').value = '';
       document.getElementById('g-subtotal').value = '';
       document.getElementById('g-iva').value = '$0';
       document.getElementById('g-total').value = '';
       formFotoBase64 = '';
-      document.getElementById('g-foto-preview').classList.add('hidden');
+      const img = document.getElementById('g-foto-preview');
+      if (img) { img.src = ''; img.classList.add('hidden'); }
+      const fInput = document.getElementById('g-foto');
+      if (fInput) fInput.value = '';
+      if (formConFactura) limpiarTerceroSeleccionado();
+
       renderGastosAgregados();
       recalcularResumenForm();
-    }
-
-    function renderGastosAgregados() {
-      const list = document.getElementById('gastos-agregados-list');
-      if (!list) return;
-      const tot = formGastosTemp.reduce((a, g) => a + (Number(g.total) || 0), 0);
-      const badge = document.getElementById('form-total-gastos-badge');
-      if (badge) badge.textContent = `$ ${fmtCOP(tot)}`;
-      list.innerHTML = formGastosTemp.map((g, idx) => `
-        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200 flex items-center justify-between gap-2 text-xs">
-          <div class="min-w-0">
-            <p class="font-bold text-slate-800 truncate">${g.concepto} • ${g.descripcion}</p>
-            <p class="text-[10px] text-slate-500">${g.conFactura ? 'Fac: ' + g.numFactura : 'Sin factura'} • ${g.terceroNit}</p>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="font-extrabold text-amber-700">$${fmtCOP(g.total)}</span>
-            <button type="button" onclick="formGastosTemp.splice(${idx},1); renderGastosAgregados(); recalcularResumenForm();" class="text-red-500 font-bold"><i class="fa-solid fa-trash"></i></button>
-          </div>
-        </div>`).join('');
     }
 
     function abrirFormularioNuevo() {
@@ -3058,7 +3122,7 @@
       document.getElementById('anticipos-container').innerHTML = '';
       document.getElementById('combustible-container').innerHTML = '';
       formGastosTemp = [];
-      agregarFilaRemision('');
+      agregarFilaRemision('', '');
       agregarFilaAnticipo(new Date().toISOString().slice(0, 10), '');
       agregarFilaCombustible('', '', '');
       renderGastosAgregados();
@@ -3098,7 +3162,11 @@
       document.getElementById('f-toneladas').value = v.toneladas || '';
 
       document.getElementById('remisiones-container').innerHTML = '';
-      (v.remisiones && v.remisiones.length ? v.remisiones : ['']).forEach(r => agregarFilaRemision(r));
+      if (v.remisionesFotos && v.remisionesFotos.length) {
+        v.remisionesFotos.forEach(rf => agregarFilaRemision(rf.numero || '', rf.foto || ''));
+      } else {
+        (v.remisiones && v.remisiones.length ? v.remisiones : ['']).forEach(r => agregarFilaRemision(r, ''));
+      }
       document.getElementById('anticipos-container').innerHTML = '';
       (v.anticipos && v.anticipos.length ? v.anticipos : [{ fecha: v.fecha, valor: '' }]).forEach(a => agregarFilaAnticipo(a.fecha, a.valor));
       document.getElementById('combustible-container').innerHTML = '';
