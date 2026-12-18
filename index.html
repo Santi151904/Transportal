@@ -172,13 +172,13 @@
             </div>
 
             <div class="grid grid-cols-2 gap-3">
-              <div>
+              <div class="min-w-0">
                 <label class="block text-xs font-semibold text-slate-600 mb-1">N° de viaje *</label>
-                <input type="text" id="f-numero" required placeholder="Ej: 1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <input type="text" id="f-numero" required placeholder="Ej: 1" class="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:ring-2 focus:ring-blue-800 focus:outline-none" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha de viaje *</label>
-                <input type="date" id="f-fecha" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-800 focus:outline-none" />
+                <input type="date" id="f-fecha" required class="w-full min-w-0 max-w-full box-border appearance-none rounded-xl border border-slate-300 px-2.5 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-800 focus:outline-none" />
               </div>
             </div>
 
@@ -908,7 +908,7 @@
       document.getElementById('app-shell').classList.remove('hidden');
       document.getElementById('headerUsuarioInfo').textContent = `${currentUser.nombre} • ${currentUser.rol}`;
 
-      const puedeCatalogos = currentUser.rol === 'ADMIN' || tienePermiso('ver_catalogos');
+      const puedeCatalogos = currentUser.rol === 'ADMIN';
       const navCat = document.getElementById('nav-catalogos');
       if (navCat) navCat.classList.toggle('hidden', !puedeCatalogos);
 
@@ -923,7 +923,7 @@
     }
 
     function irAVista(view) {
-      if (view === 'catalogos' && currentUser?.rol !== 'ADMIN' && !tienePermiso('ver_catalogos')) {
+      if (view === 'catalogos' && currentUser?.rol !== 'ADMIN') {
         showToast('Acceso solo para administrador.', 'warning');
         view = 'inicio';
       }
@@ -1225,8 +1225,8 @@
       div.className = 'grid grid-cols-12 gap-2 items-center';
       const valFmt = valor ? '$' + fmtCOP(valor) : '';
       div.innerHTML = `
-        <input type="date" class="f-anticipo-fecha col-span-5 rounded-xl border border-slate-300 px-2.5 py-2 text-xs" value="${fecha}" />
-        <input type="text" inputmode="numeric" oninput="formatearInputMoneda(this); recalcularResumenForm();" class="f-anticipo-valor col-span-6 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" placeholder="$0" value="${valFmt}" />
+        <input type="date" class="f-anticipo-fecha col-span-5 min-w-0 max-w-full box-border appearance-none rounded-xl border border-slate-300 px-2 py-2 text-xs bg-white" value="${fecha}" />
+        <input type="text" inputmode="numeric" oninput="formatearInputMoneda(this); recalcularResumenForm();" class="f-anticipo-valor col-span-6 min-w-0 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" placeholder="$0" value="${valFmt}" />
         <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="col-span-1 text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
       `;
       document.getElementById('anticipos-container').appendChild(div);
@@ -1851,25 +1851,49 @@
           const data = new Uint8Array(e.target.result);
           const wb = XLSX.read(data, { type: 'array' });
           const sheet = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-          let agregados = 0;
-
+          const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
           const normKey = k => String(k || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-          const getField = (row, aliases) => {
-            const keys = Object.keys(row);
-            for (const alias of aliases) {
-              const found = keys.find(k => normKey(k) === alias || normKey(k).includes(alias));
-              if (found && String(row[found]).trim() !== '') {
-                return String(row[found]).trim();
-              }
+
+          // Detecta automáticamente en qué fila están los encabezados reales (útil para .xls contables)
+          const nitAliases = ['nit', 'identificacion', 'documento', 'cedula', 'numero de identificacion', 'id tercero', 'num doc', 'no. doc', 'cc/nit', 'nit/cc', 'ruc'];
+          const nomAliases = ['razon social', 'nombre tercero', 'nombre completo', 'nombre comercial', 'nombre', 'tercero', 'empresa', 'razon', 'cliente', 'proveedor'];
+          const placaAliases = ['placa', 'vehiculo'];
+
+          let headerIdx = 0;
+          for (let i = 0; i < Math.min(10, matrix.length); i++) {
+            const rowStr = (matrix[i] || []).map(normKey);
+            const hasNitOrPlaca = rowStr.some(c => nitAliases.some(a => c.includes(a)) || placaAliases.some(a => c.includes(a)));
+            const hasName = rowStr.some(c => nomAliases.some(a => c.includes(a)));
+            if (hasNitOrPlaca && hasName) {
+              headerIdx = i;
+              break;
             }
-            return '';
+          }
+
+          const headers = (matrix[headerIdx] || []).map(normKey);
+          const dataRows = matrix.slice(headerIdx + 1);
+
+          const findCol = (aliases) => {
+            for (const alias of aliases) {
+              const exact = headers.findIndex(h => h === alias);
+              if (exact !== -1) return exact;
+            }
+            for (const alias of aliases) {
+              const partial = headers.findIndex(h => h.includes(alias));
+              if (partial !== -1) return partial;
+            }
+            return -1;
           };
 
-          rows.forEach(r => {
-            const nit = getField(r, ['nit', 'identificacion', 'documento', 'cedula', 'numero de identificacion', 'id tercero']);
-            const nombre = getField(r, ['razon social', 'nombre tercero', 'nombre completo', 'nombre', 'tercero', 'empresa', 'razon']);
-            const placa = getField(r, ['placa', 'vehiculo']).toUpperCase();
+          const colNit = findCol(nitAliases);
+          const colNom = findCol(nomAliases);
+          const colPlaca = findCol(placaAliases);
+
+          let agregados = 0;
+          dataRows.forEach(r => {
+            const nit = colNit !== -1 ? String(r[colNit] || '').trim() : '';
+            const nombre = colNom !== -1 ? String(r[colNom] || '').trim() : '';
+            const placa = colPlaca !== -1 ? String(r[colPlaca] || '').trim().toUpperCase() : '';
 
             if (tabCatalogoActual === 'conductores' && nombre && placa) {
               if (!state.conductores.some(c => c.nombre.toLowerCase() === nombre.toLowerCase() && c.placa === placa)) {
