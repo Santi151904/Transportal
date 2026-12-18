@@ -14,6 +14,9 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <!-- SheetJS (Exportación a Excel .xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF + AutoTable (Exportación de planilla a PDF) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <!-- html2canvas (Exportación de comprobante a imagen PNG) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
@@ -161,6 +164,8 @@
             </button>
           </div>
         </div>
+
+        <div id="adminLiquidadosNav" class="hidden space-y-2"></div>
 
         <div id="listaViajes" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
 
@@ -466,33 +471,6 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 5: EXPORTAR EXCEL                                   -->
-      <!-- ========================================================= -->
-      <section id="view-exportar" class="hidden space-y-4">
-        <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Exportar a Excel</h2>
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-              <i class="fa-solid fa-file-excel text-xl"></i>
-            </div>
-            <div>
-              <h3 class="text-sm font-extrabold text-slate-900">Consolidado (.xlsx)</h3>
-              <p class="text-[11px] text-slate-500">4 hojas: Resumen, Detalle Gastos, Remisiones y Anticipos.</p>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Alcance de exportación</label>
-            <select id="exportAlcance" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs bg-slate-50 font-semibold"></select>
-          </div>
-
-          <button type="button" onclick="exportarExcel()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition">
-            <i class="fa-solid fa-download"></i> Descargar Excel (.xlsx)
-          </button>
-        </div>
-      </section>
-
-      <!-- ========================================================= -->
       <!-- VISTA 6: LIQUIDADO (SOLO CONDUCTOR)                       -->
       <!-- ========================================================= -->
       <section id="view-liquidado" class="hidden space-y-4">
@@ -512,10 +490,6 @@
         <i class="fa-solid fa-house text-base"></i>
         <span class="text-[10px] mt-0.5">Inicio</span>
       </button>
-      <button onclick="abrirFormularioNuevo()" id="nav-form" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
-        <i class="fa-solid fa-circle-plus text-base"></i>
-        <span class="text-[10px] mt-0.5">Registrar</span>
-      </button>
       <button onclick="irAVista('liquidado')" id="nav-liquidado" class="hidden flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
         <i class="fa-solid fa-circle-check text-base"></i>
         <span class="text-[10px] mt-0.5">Liquidado</span>
@@ -523,10 +497,6 @@
       <button onclick="irAVista('catalogos')" id="nav-catalogos" class="hidden flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
         <i class="fa-solid fa-folder-open text-base"></i>
         <span class="text-[10px] mt-0.5">Catálogos</span>
-      </button>
-      <button onclick="irAVista('exportar')" id="nav-exportar" class="flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition">
-        <i class="fa-solid fa-file-excel text-base"></i>
-        <span class="text-[10px] mt-0.5">Exportar</span>
       </button>
     </nav>
   </div>
@@ -675,17 +645,67 @@
     </div>
   </div>
 
+  <!-- MODAL RESUMEN DE CORTE (CONDUCTOR) -->
+  <div id="modal-corte-resumen" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Resumen del corte</p>
+          <h3 id="mc-titulo" class="text-base font-extrabold text-slate-900">Mes • Corte</h3>
+        </div>
+        <button type="button" onclick="cerrarModalCorte()" class="text-slate-400 hover:text-slate-700 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+          <p class="text-[10px] font-bold text-slate-400 uppercase">Viajes</p>
+          <p id="mc-viajes" class="text-sm font-extrabold text-slate-900">0</p>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+          <p class="text-[10px] font-bold text-slate-400 uppercase">Valor viajes</p>
+          <p id="mc-valor-viajes" class="text-sm font-extrabold text-slate-900">$ 0</p>
+        </div>
+        <div class="bg-amber-50 rounded-xl p-2.5 border border-amber-200">
+          <p class="text-[10px] font-bold text-amber-700 uppercase">Total gastos</p>
+          <p id="mc-gastos" class="text-sm font-extrabold text-amber-800">$ 0</p>
+        </div>
+        <div class="bg-emerald-50 rounded-xl p-2.5 border border-emerald-200">
+          <p class="text-[10px] font-bold text-emerald-700 uppercase">Total anticipos</p>
+          <p id="mc-anticipos" class="text-sm font-extrabold text-emerald-800">$ 0</p>
+        </div>
+      </div>
+      <div class="bg-slate-100 rounded-xl p-3 flex items-center justify-between border border-slate-200">
+        <span class="text-xs font-bold text-slate-600">Diferencia</span>
+        <span id="mc-diferencia" class="text-sm font-extrabold text-emerald-700">$ 0</span>
+      </div>
+      <div class="bg-emerald-600 text-white rounded-xl p-3 flex items-center justify-between shadow-sm">
+        <span class="text-xs font-extrabold uppercase">Total a pagar</span>
+        <span id="mc-total-pagar" class="text-base font-black">$ 0</span>
+      </div>
+      <button type="button" onclick="verPlanillaDesdeCorteConductor()" class="w-full py-2.5 rounded-xl text-xs font-extrabold text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 flex items-center justify-center gap-1.5 transition">
+        <i class="fa-solid fa-table"></i> Ver liquidación
+      </button>
+      <div class="flex gap-2">
+        <button type="button" onclick="cerrarModalCorte()" class="flex-1 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Cerrar</button>
+        <button type="button" onclick="verViajesDelCorteSeleccionado()" class="flex-1 py-2.5 rounded-xl text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700">Ver viajes</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL PLANILLA DE LIQUIDACIÓN POR CONDUCTOR -->
   <div id="modal-planilla" class="hidden fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-2 sm:p-4">
-    <div class="bg-white rounded-2xl p-4 w-full max-w-6xl max-h-[92vh] flex flex-col shadow-2xl space-y-3">
-      <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+    <div class="bg-white rounded-2xl p-4 w-full max-w-6xl max-h-[92vh] shadow-2xl flex flex-col gap-3 overflow-y-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
         <div>
           <h3 class="text-sm font-extrabold text-slate-900 uppercase">Transportadora El Portal — Liquidación Viajes</h3>
           <p id="mpl-subtitulo" class="text-xs text-slate-500 font-semibold"></p>
         </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="exportarPlanillaConductorExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1">
-            <i class="fa-solid fa-file-excel"></i> Excel
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="mpl-corte-badge" class="hidden rounded-xl bg-blue-900 text-white px-3 py-1.5 text-xs font-extrabold"></span>
+          <select id="mpl-filtro-corte" onchange="renderPlanillaFiltrada()" class="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"></select>
+          <button type="button" onclick="exportarPlanillaConductorPDF()" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1">
+            <i class="fa-solid fa-file-pdf"></i> PDF
           </button>
           <button type="button" onclick="cerrarModalPlanilla()" class="text-slate-400 hover:text-slate-700 p-1">
             <i class="fa-solid fa-xmark text-lg"></i>
@@ -729,19 +749,19 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[10px] font-semibold text-slate-500">Salario base</label>
-              <input type="text" id="cfg-salario-base" inputmode="numeric" oninput="formatearInputMoneda(this); actualizarCalculosPlanilla();" placeholder="$875.453" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white" />
+              <input type="text" id="cfg-salario-base" readonly class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-bold bg-slate-100 text-slate-600 cursor-not-allowed" />
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-500">% Comisión cond.</label>
-              <input type="number" id="cfg-comision-pct" step="0.1" min="0" max="100" oninput="actualizarCalculosPlanilla()" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white" />
+              <input type="number" id="cfg-comision-pct" readonly class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-bold bg-slate-100 text-slate-600 cursor-not-allowed" />
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-500">Salud %</label>
-              <input type="number" id="cfg-salud-pct" step="0.1" min="0" max="100" oninput="actualizarCalculosPlanilla()" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white" />
+              <input type="number" id="cfg-salud-pct" readonly class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-bold bg-slate-100 text-slate-600 cursor-not-allowed" />
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-500">Pensión %</label>
-              <input type="number" id="cfg-pension-pct" step="0.1" min="0" max="100" oninput="actualizarCalculosPlanilla()" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white" />
+              <input type="number" id="cfg-pension-pct" readonly class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-bold bg-slate-100 text-slate-600 cursor-not-allowed" />
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-500">Préstamos</label>
@@ -751,9 +771,13 @@
               <label class="block text-[10px] font-semibold text-slate-500">Prima pagada</label>
               <input type="text" id="cfg-prima" inputmode="numeric" oninput="formatearInputMoneda(this); actualizarCalculosPlanilla();" placeholder="$0" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold bg-white" />
             </div>
+            <div class="col-span-2">
+              <label class="block text-[10px] font-semibold text-slate-500">Días trabajados (este corte)</label>
+              <input type="number" id="cfg-dias-trabajados" min="0" max="31" step="1" oninput="actualizarCalculosPlanilla()" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-bold bg-white text-slate-900" />
+            </div>
           </div>
           <button type="button" onclick="guardarConfigNominaPlanilla()" class="w-full py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-400 text-[11px] font-bold">
-            Guardar parámetros
+            Guardar días, préstamos y prima
           </button>
         </div>
 
@@ -905,6 +929,9 @@
     let confirmCallback = null;
     let tabCatalogoActual = 'conductores';
     let adminSelectedConductorId = null;
+    let adminMesLiquidadoSel = null;
+    let adminCorteLiquidadoSel = null;
+    let editingConductorIdx = null;
     let viajeAPagarId = null;
     let viajeARevisarId = null;
     let corteSeleccionadoKey = null;
@@ -930,6 +957,30 @@
     function fmtCOP(num) {
       const n = Math.round(Number(num) || 0);
       return n.toLocaleString('es-CO');
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') return parsed;
+        }
+      } catch (e) {
+        console.warn('No se pudo cargar estado local:', e);
+      }
+      return crearEstadoInicial();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('No se pudo guardar estado local:', e);
+      }
+      if (typeof window.syncToCloud === 'function') {
+        window.syncToCloud(state);
+      }
     }
 
     function parseCOP(str) {
@@ -1107,34 +1158,69 @@
         renderLiquidadosConductor();
       }
       if (view === 'catalogos') renderCatalogos();
-      if (view === 'exportar') renderExportar();
     }
 
     function abrirConductorAdmin(conductorId) {
       adminSelectedConductorId = conductorId;
+      adminMesLiquidadoSel = null;
+      adminCorteLiquidadoSel = null;
       renderInicio();
     }
 
     function volverAConductoresAdmin() {
       adminSelectedConductorId = null;
+      adminMesLiquidadoSel = null;
+      adminCorteLiquidadoSel = null;
+      renderInicio();
+    }
+
+    function seleccionarMesLiquidadoAdmin(mesLabel) {
+      adminMesLiquidadoSel = mesLabel;
+      adminCorteLiquidadoSel = null;
+      renderInicio();
+    }
+
+    function seleccionarCorteLiquidadoAdmin(corteNum) {
+      adminCorteLiquidadoSel = corteNum;
+      renderInicio();
+    }
+
+    function volverAPendientesAdmin() {
+      adminMesLiquidadoSel = null;
+      adminCorteLiquidadoSel = null;
       renderInicio();
     }
 
     function abrirModalLiquidarPeriodo() {
       if (!adminSelectedConductorId) return;
-      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
-      document.getElementById('liq-conductor-nombre').textContent = cond ? cond.nombre : 'este conductor';
+      const condObj = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+      const nomEl = document.getElementById('liq-conductor-nombre');
+      if (nomEl) nomEl.textContent = condObj ? condObj.nombre : 'Conductor';
 
-      // Poblar selector de mes (mes actual, anterior y siguiente)
+      // Poblar selector de mes únicamente con el mes actual y los meses detectados en los viajes pendientes
       const hoy = new Date();
       const selMes = document.getElementById('liq-mes');
-      const opcionesMes = [];
-      for (let offset = -1; offset <= 1; offset++) {
-        const d = new Date(hoy.getFullYear(), hoy.getMonth() + offset, 1);
-        opcionesMes.push(`${MESES_ES[d.getMonth()]} ${d.getFullYear()}`);
-      }
+      const opcionesSet = new Set();
       const mesActualLabel = `${MESES_ES[hoy.getMonth()]} ${hoy.getFullYear()}`;
-      selMes.innerHTML = opcionesMes.map(m => `<option value="${m}" ${m === mesActualLabel ? 'selected' : ''}>${m}</option>`).join('');
+      opcionesSet.add(mesActualLabel);
+
+      const pendientesParaMeses = (state.viajes || []).filter(v => v.conductorId === adminSelectedConductorId && !v.liquidado);
+      pendientesParaMeses.forEach(v => {
+        if (v.fecha) {
+          const info = obtenerClaveCorte(v.fecha);
+          if (info.labelMes && info.labelMes !== 'Sin fecha') opcionesSet.add(info.labelMes);
+        }
+      });
+
+      const opcionesOrdenadas = Array.from(opcionesSet).sort((a, b) => {
+        const [mesA, anioA] = a.split(' ');
+        const [mesB, anioB] = b.split(' ');
+        const valA = (parseInt(anioA, 10) || 0) * 12 + MESES_ES.indexOf(mesA);
+        const valB = (parseInt(anioB, 10) || 0) * 12 + MESES_ES.indexOf(mesB);
+        return valA - valB;
+      });
+
+      selMes.innerHTML = opcionesOrdenadas.map(m => `<option value="${m}" ${m === mesActualLabel ? 'selected' : ''}>${m}</option>`).join('');
 
       // Sugerir Corte 1 o Corte 2 según el día actual
       document.getElementById('liq-corte').value = hoy.getDate() <= 15 ? '1' : '2';
@@ -1224,6 +1310,8 @@
         if (!adminSelectedConductorId) {
           condHeader.classList.add('hidden');
           liqBar.classList.add('hidden');
+          const navLiqEl = document.getElementById('adminLiquidadosNav');
+          if (navLiqEl) navLiqEl.classList.add('hidden');
           tituloEl.textContent = 'Viajes por conductor';
 
           const totalGastosPeriodo = todos.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
@@ -1283,28 +1371,107 @@
 
         // Vista interna de un conductor seleccionado
         const condObj = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
-        const viajesCond = todos
+        const viajesCondTodos = todos
           .filter(v => v.conductorId === adminSelectedConductorId)
           .slice()
           .sort((a, b) => (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0));
-        const totalGastosCond = viajesCond.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
+
+        const viajesPendientes = viajesCondTodos.filter(v => !v.liquidado);
+        const viajesLiquidados = viajesCondTodos.filter(v => v.liquidado);
+
+        // Agrupar viajes liquidados por Mes -> Corte 1 / Corte 2
+        const mesesLiqMap = new Map();
+        viajesLiquidados.forEach(v => {
+          const info = (v.corteMes && v.corteNum)
+            ? { labelMes: v.corteMes, corteNum: Number(v.corteNum) }
+            : obtenerClaveCorte(v.fechaLiquidacion || v.fecha);
+          if (!mesesLiqMap.has(info.labelMes)) {
+            mesesLiqMap.set(info.labelMes, { labelMes: info.labelMes, c1: [], c2: [] });
+          }
+          const m = mesesLiqMap.get(info.labelMes);
+          if (info.corteNum === 1) m.c1.push(v);
+          else m.c2.push(v);
+        });
 
         condHeader.classList.remove('hidden');
         document.getElementById('adminCondNombre').textContent = condObj ? condObj.nombre : 'Conductor';
         document.getElementById('adminCondPlaca').textContent = condObj ? `Placa: ${condObj.placa}` : '';
-        tituloEl.textContent = 'Viajes del conductor';
-        document.getElementById('statViajesCount').textContent = viajesCond.length;
+
+        // Barra de navegación por Mes / Corte 1 / Corte 2
+        const navLiqEl = document.getElementById('adminLiquidadosNav');
+        if (navLiqEl) {
+          if (mesesLiqMap.size > 0 || adminMesLiquidadoSel) {
+            navLiqEl.classList.remove('hidden');
+            const btnsMeses = Array.from(mesesLiqMap.values()).map(m => {
+              const activo = adminMesLiquidadoSel === m.labelMes;
+              return `<button type="button" onclick="seleccionarMesLiquidadoAdmin('${m.labelMes.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${activo ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50'}">
+                <i class="fa-solid fa-calendar-check mr-1"></i> ${m.labelMes}
+              </button>`;
+            }).join('');
+
+            let subCortesHtml = '';
+            if (adminMesLiquidadoSel && mesesLiqMap.has(adminMesLiquidadoSel)) {
+              const mSel = mesesLiqMap.get(adminMesLiquidadoSel);
+              subCortesHtml = `
+                <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-emerald-100">
+                  <span class="text-[11px] font-bold text-slate-600">${adminMesLiquidadoSel}:</span>
+                  <button type="button" onclick="seleccionarCorteLiquidadoAdmin(1)" ${mSel.c1.length === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${adminCorteLiquidadoSel === 1 ? 'bg-slate-900 text-amber-400 border-slate-900' : mSel.c1.length > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-50 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'}">
+                    Corte 1 (${mSel.c1.length})
+                  </button>
+                  <button type="button" onclick="seleccionarCorteLiquidadoAdmin(2)" ${mSel.c2.length === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${adminCorteLiquidadoSel === 2 ? 'bg-slate-900 text-amber-400 border-slate-900' : mSel.c2.length > 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-50 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'}">
+                    Corte 2 (${mSel.c2.length})
+                  </button>
+                </div>
+              `;
+            }
+
+            navLiqEl.innerHTML = `
+              <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm space-y-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onclick="volverAPendientesAdmin()" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${!adminMesLiquidadoSel ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                    Pendientes (${viajesPendientes.length})
+                  </button>
+                  ${btnsMeses}
+                </div>
+                ${subCortesHtml}
+              </div>
+            `;
+          } else {
+            navLiqEl.classList.add('hidden');
+            navLiqEl.innerHTML = '';
+          }
+        }
+
+        // Determinar qué viajes mostrar según la selección
+        let viajesAMostrar = viajesPendientes;
+        if (adminMesLiquidadoSel && mesesLiqMap.has(adminMesLiquidadoSel)) {
+          const mSel = mesesLiqMap.get(adminMesLiquidadoSel);
+          if (adminCorteLiquidadoSel === 1) {
+            viajesAMostrar = mSel.c1;
+            tituloEl.textContent = `${adminMesLiquidadoSel} • Corte 1`;
+          } else if (adminCorteLiquidadoSel === 2) {
+            viajesAMostrar = mSel.c2;
+            tituloEl.textContent = `${adminMesLiquidadoSel} • Corte 2`;
+          } else {
+            viajesAMostrar = [...mSel.c1, ...mSel.c2].sort((a, b) => (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0));
+            tituloEl.textContent = `${adminMesLiquidadoSel} • Liquidados`;
+          }
+          liqBar.classList.add('hidden');
+        } else {
+          tituloEl.textContent = 'Viajes pendientes del conductor';
+          liqBar.classList.toggle('hidden', viajesPendientes.length === 0);
+        }
+
+        const totalGastosCond = viajesAMostrar.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
+        document.getElementById('statViajesCount').textContent = viajesAMostrar.length;
         document.getElementById('statTotalGastos').textContent = `$ ${fmtCOP(totalGastosCond)}`;
 
-        const tienePendientes = viajesCond.some(v => !v.liquidado);
-        liqBar.classList.toggle('hidden', !tienePendientes);
-
-        if (viajesCond.length === 0) {
-          lista.innerHTML = `<div class="bg-white rounded-2xl p-6 border border-slate-200 text-center text-xs text-slate-500">Este conductor no tiene viajes registrados.</div>`;
+        if (viajesAMostrar.length === 0) {
+          lista.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-6 border border-slate-200 text-center text-xs text-slate-500">${adminMesLiquidadoSel ? 'Selecciona Corte 1 o Corte 2 para ver los viajes liquidados.' : 'Este conductor no tiene viajes pendientes.'}</div>`;
           return;
         }
 
-        lista.innerHTML = viajesCond.map(v => {
+        lista.innerHTML = viajesAMostrar.map(v => {
           const t = calcularTotalesViaje(v);
           return `
             <div class="bg-white rounded-2xl p-4 border ${v.liquidado ? 'border-emerald-200' : 'border-slate-200'} shadow-sm space-y-2.5">
@@ -1349,11 +1516,22 @@
       // MODO CONDUCTOR: Solo viajes pendientes
       condHeader.classList.add('hidden');
       liqBar.classList.add('hidden');
+      const navLiqEl = document.getElementById('adminLiquidadosNav');
+      if (navLiqEl) navLiqEl.classList.add('hidden');
       tituloEl.textContent = 'Viajes del periodo';
       const visibles = obtenerViajesVisibles()
         .filter(v => !v.liquidado)
         .slice()
         .sort((a, b) => (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0));
+
+      const totalGastosPendientesCond = visibles.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
+      document.getElementById('statViajesCount').textContent = visibles.length;
+      document.getElementById('statTotalGastos').textContent = `$ ${fmtCOP(totalGastosPendientesCond)}`;
+
+      if (visibles.length === 0) {
+        lista.innerHTML = `<div class="col-span-full bg-white rounded-2xl p-6 border border-slate-200 text-center text-xs text-slate-500">No tienes viajes pendientes en este periodo.</div>`;
+        return;
+      }
 
       lista.innerHTML = visibles.map(v => {
         const t = calcularTotalesViaje(v);
@@ -1395,352 +1573,457 @@
 
     let planillaTotalesTemp = { sAnt: 0, sGExt: 0, sPeajesEf: 0, sPeajesEl: 0, sCombEf: 0, sCombCr: 0, sOtros: 0, sOtrosCr: 0, sNoRec: 0, sValor: 0 };
 
-    function abrirModalPlanillaConductor() {
-      if (!adminSelectedConductorId) return;
-      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
-      const viajes = (state.viajes || [])
+    function obtenerViajesPlanillaFiltrados() {
+      const todos = (state.viajes || [])
         .filter(v => v.conductorId === adminSelectedConductorId)
         .slice()
         .sort((a, b) => (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0));
-      document.getElementById('mpl-subtitulo').textContent = `Conductor: ${cond ? cond.nombre : ''} • Placa: ${cond ? cond.placa : ''}`;
 
-      let sPeajesEf = 0, sPeajesEl = 0, sCombEf = 0, sCombCr = 0, sAnt = 0, sGExt = 0, sOtros = 0, sOtrosCr = 0, sNoRec = 0, sValor = 0;
-
-      document.getElementById('mpl-body').innerHTML = viajes.map((v, i) => {
-        const t = calcularTotalesViaje(v);
-        const pe = Number(v.peajesElectronicos) || 0;
-        const cc = Number(v.combustibleCredito) || 0;
-        const ge = Number(v.gastosExternos) || 0;
-        const oc = Number(v.otrosGastosCredito) || 0;
-        const nr = Number(v.gastosNoReconocidos) || 0;
-        const vv = Number(v.valorViaje) || 0;
-
-        sPeajesEf += t.totalPeajes;
-        sPeajesEl += pe;
-        sCombEf += t.totalCombustible;
-        sCombCr += cc;
-        sAnt += t.totalAnticipos;
-        sGExt += ge;
-        sOtros += t.totalOtros;
-        sOtrosCr += oc;
-        sNoRec += nr;
-        sValor += vv;
-
-        return `
-          <tr class="hover:bg-slate-50">
-            <td class="border border-slate-300 px-1.5 py-1 text-center font-bold">${v.numero || (i + 1)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 whitespace-nowrap">${fmtFechaCorta(v.fecha)}</td>
-            <td class="border border-slate-300 px-1.5 py-1">${v.origen || ''}</td>
-            <td class="border border-slate-300 px-1.5 py-1">${v.destino || ''}</td>
-            <td class="border border-slate-300 px-1.5 py-1">${v.empresaNombre || ''}</td>
-            <td class="border border-slate-300 px-1.5 py-1">${v.manifiesto || ''}</td>
-            <td class="border border-slate-300 px-1.5 py-1">${(v.remisiones || []).join('-')}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalPeajes)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(pe)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalCombustible)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(cc)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right font-semibold text-emerald-700">$${fmtCOP(t.totalAnticipos)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(ge)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalOtros)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(oc)}</td>
-            <td class="border border-slate-300 px-1.5 py-1 text-right font-bold">$${fmtCOP(vv)}</td>
-          </tr>
-        `;
-      }).join('');
-
-      document.getElementById('mpl-foot').innerHTML = `
-        <tr>
-          <td colspan="7" class="border border-slate-400 px-2 py-1.5 text-right">TOTALES</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sPeajesEf)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sPeajesEl)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sCombEf)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sCombCr)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sAnt)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sGExt)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sOtros)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sOtrosCr)}</td>
-          <td class="border border-slate-400 px-1.5 py-1.5 text-right">$${fmtCOP(sValor)}</td>
-        </tr>
-      `;
-
-      planillaTotalesTemp = { sPeajesEf, sPeajesEl, sCombEf, sCombCr, sAnt, sGExt, sOtros, sOtrosCr, sNoRec, sValor };
-
-      const totalGastosEfectivo = sPeajesEf + sCombEf + sOtros;
-      const totalCostosGastosAnt = totalGastosEfectivo + sPeajesEl + sCombCr + sGExt + sOtrosCr + sAnt;
-      const difEfectivo = sAnt - (totalGastosEfectivo - sNoRec);
-
-      document.getElementById('mpl-resumen').innerHTML = `
-        <div class="bg-slate-100 rounded-xl p-2 border border-slate-200"><p class="text-[9px] font-bold text-slate-500 uppercase">Costos, Gastos y Ant.</p><p class="font-extrabold text-slate-900">$${fmtCOP(totalCostosGastosAnt)}</p></div>
-        <div class="bg-amber-50 rounded-xl p-2 border border-amber-200"><p class="text-[9px] font-bold text-amber-700 uppercase">Gastos Efectivo</p><p class="font-extrabold text-amber-800">$${fmtCOP(totalGastosEfectivo)}</p></div>
-        <div class="bg-slate-50 rounded-xl p-2 border border-slate-200"><p class="text-[9px] font-bold text-slate-500 uppercase">No Reconocidos</p><p class="font-extrabold text-slate-700">$${fmtCOP(sNoRec)}</p></div>
-        <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-200"><p class="text-[9px] font-bold text-emerald-700 uppercase">Total Anticipos</p><p class="font-extrabold text-emerald-800">$${fmtCOP(sAnt)}</p></div>
-        <div class="bg-blue-50 rounded-xl p-2 border border-blue-200"><p class="text-[9px] font-bold text-blue-700 uppercase">Diferencia Efectivo</p><p class="font-extrabold ${difEfectivo >= 0 ? 'text-emerald-700' : 'text-red-600'}">$${fmtCOP(difEfectivo)}</p></div>
-      `;
-
-      // Cargar configuración global de nómina y comisión del conductor
-      const cfg = state.configNomina || { salarioBase: 875453, saludPct: 4, pensionPct: 4 };
-      document.getElementById('cfg-salario-base').value = cfg.salarioBase ? '$' + fmtCOP(cfg.salarioBase) : '';
-      document.getElementById('cfg-salud-pct').value = cfg.saludPct ?? 4;
-      document.getElementById('cfg-pension-pct').value = cfg.pensionPct ?? 4;
-      document.getElementById('cfg-comision-pct').value = (cond && cond.comisionPct != null) ? cond.comisionPct : 8;
-      document.getElementById('cfg-prestamos').value = (cond && cond.prestamos) ? '$' + fmtCOP(cond.prestamos) : '';
-      document.getElementById('cfg-prima').value = (cond && cond.primaPagada) ? '$' + fmtCOP(cond.primaPagada) : '';
-
-      actualizarCalculosPlanilla();
-      document.getElementById('modal-planilla').classList.remove('hidden');
-    }
-
-    function actualizarCalculosPlanilla() {
-      const { sPeajesEf, sCombEf, sOtros, sNoRec, sAnt, sValor } = planillaTotalesTemp;
-      const totalGastosEfectivo = sPeajesEf + sCombEf + sOtros;
-      const difEfectivo = sAnt - (totalGastosEfectivo - sNoRec);
-
-      const salarioBase = parseCOP(document.getElementById('cfg-salario-base').value);
-      const comisionPct = parseFloat(document.getElementById('cfg-comision-pct').value) || 0;
-      const saludPct = parseFloat(document.getElementById('cfg-salud-pct').value) || 0;
-      const pensionPct = parseFloat(document.getElementById('cfg-pension-pct').value) || 0;
-      const prestamos = parseCOP(document.getElementById('cfg-prestamos').value);
-      const primaPagada = parseCOP(document.getElementById('cfg-prima').value);
-
-      const comisionVal = Math.round(sValor * (comisionPct / 100));
-      const subtotalBase = comisionVal + salarioBase;
-      const ibcSegSocial = Math.round(subtotalBase * 0.60);
-
-      const saludVal = Math.round(ibcSegSocial * (saludPct / 100));
-      const pensionVal = Math.round(ibcSegSocial * (pensionPct / 100));
-
-      const difDevengado = difEfectivo < 0 ? Math.abs(difEfectivo) : 0; // saldo a favor conductor si gastó más de los anticipos
-      const difDeduccion = difEfectivo > 0 ? difEfectivo : 0; // a descontar si le sobraron anticipos
-
-      const totalDevengado = salarioBase + comisionVal + difDevengado + primaPagada;
-      const totalDeduccion = difDeduccion + saludVal + pensionVal + prestamos;
-      const totalAPagar = totalDevengado - totalDeduccion;
-
-      document.getElementById('mpl-ibc-box').innerHTML = `
-        <h4 class="text-[11px] font-extrabold uppercase text-blue-900">Base y Seguridad Social</h4>
-        <div class="flex justify-between"><span>VR Base del viaje</span><strong>$${fmtCOP(sValor)}</strong></div>
-        <div class="flex justify-between"><span>Comisión (${comisionPct}%)</span><strong>$${fmtCOP(comisionVal)}</strong></div>
-        <div class="flex justify-between"><span>Básico</span><strong>$${fmtCOP(salarioBase)}</strong></div>
-        <div class="flex justify-between border-t border-blue-200 pt-1"><span>Subtotal</span><strong>$${fmtCOP(subtotalBase)}</strong></div>
-        <div class="flex justify-between bg-blue-100 px-2 py-1 rounded-lg font-extrabold text-blue-950">
-          <span>IBC Seg. Social (60%)</span><span>$${fmtCOP(ibcSegSocial)}</span>
-        </div>
-      `;
-
-      document.getElementById('mpl-pago-box').innerHTML = `
-        <h4 class="text-[11px] font-extrabold uppercase text-emerald-900">Detalle de Pago</h4>
-        <div class="flex justify-between"><span>Salario + Comisión</span><strong class="text-emerald-800">$${fmtCOP(salarioBase + comisionVal)}</strong></div>
-        <div class="flex justify-between"><span>Dif. gastos (${difEfectivo < 0 ? 'a favor' : 'deducción'})</span><strong>$${fmtCOP(Math.abs(difEfectivo))}</strong></div>
-        <div class="flex justify-between"><span>Salud (${saludPct}%)</span><strong class="text-red-700">-$${fmtCOP(saludVal)}</strong></div>
-        <div class="flex justify-between"><span>Pensión (${pensionPct}%)</span><strong class="text-red-700">-$${fmtCOP(pensionVal)}</strong></div>
-        <div class="flex justify-between"><span>Préstamos / Prima</span><strong>-$${fmtCOP(prestamos)} / +$${fmtCOP(primaPagada)}</strong></div>
-        <div class="flex justify-between bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg font-extrabold text-sm mt-1">
-          <span>TOTAL A PAGAR</span><span>$${fmtCOP(totalAPagar)}</span>
-        </div>
-      `;
-    }
-
-    function guardarConfigNominaPlanilla() {
-      state.configNomina = {
-        salarioBase: parseCOP(document.getElementById('cfg-salario-base').value),
-        saludPct: parseFloat(document.getElementById('cfg-salud-pct').value) || 0,
-        pensionPct: parseFloat(document.getElementById('cfg-pension-pct').value) || 0
-      };
-      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
-      if (cond) {
-        cond.comisionPct = parseFloat(document.getElementById('cfg-comision-pct').value) || 0;
-        cond.prestamos = parseCOP(document.getElementById('cfg-prestamos').value);
-        cond.primaPagada = parseCOP(document.getElementById('cfg-prima').value);
-      }
-      saveState();
-      showToast('Parámetros de nómina y comisión guardados.');
-    }
-
-    function renderLiquidadosConductor() {
-      const lista = document.getElementById('listaLiquidados');
-      if (!lista) return;
-      const liquidados = obtenerViajesVisibles().filter(v => v.liquidado);
-      const totalGastos = liquidados.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
-      document.getElementById('statLiquidadosCount').textContent = liquidados.length;
-      document.getElementById('statLiquidadosGastos').textContent = `$ ${fmtCOP(totalGastos)}`;
-
-      if (liquidados.length === 0) {
-        lista.innerHTML = `
-          <div class="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-2">
-            <i class="fa-solid fa-circle-check text-3xl text-slate-300"></i>
-            <p class="text-sm font-bold text-slate-700">Aún no tienes viajes liquidados</p>
-            <p class="text-xs text-slate-500">Cuando el administrador liquide tu periodo aparecerán aquí.</p>
-          </div>
-        `;
-        return;
-      }
-
-      // Agrupar por Mes -> Corte 1 / Corte 2 usando el corte asignado explícitamente (si existe)
-      const mesesMap = new Map();
-      liquidados.forEach(v => {
-        const info = (v.corteMes && v.corteNum)
-          ? { labelMes: v.corteMes, corteNum: Number(v.corteNum) }
-          : obtenerClaveCorte(v.fechaLiquidacion || v.fecha);
-        if (!mesesMap.has(info.labelMes)) {
-          mesesMap.set(info.labelMes, {
-            labelMes: info.labelMes,
-            c1: { key: `${info.labelMes}|1`, viajes: [] },
-            c2: { key: `${info.labelMes}|2`, viajes: [] }
-          });
-        }
-        const m = mesesMap.get(info.labelMes);
-        if (info.corteNum === 1) m.c1.viajes.push(v);
-        else m.c2.viajes.push(v);
-      });
-
-      // Si el usuario eligió "Ver viajes" de un corte específico
-      if (corteEnDetalleKey) {
-        const [mesLabel, cNumStr] = corteEnDetalleKey.split('|');
-        const mesObj = mesesMap.get(mesLabel);
-        const viajesCorte = mesObj ? (cNumStr === '1' ? mesObj.c1.viajes : mesObj.c2.viajes) : [];
-        lista.innerHTML = `
-          <div class="flex items-center justify-between bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
-            <button type="button" onclick="corteEnDetalleKey=null; renderLiquidadosConductor();" class="flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-xl">
-              <i class="fa-solid fa-arrow-left"></i> Cortes
-            </button>
-            <span class="text-xs font-extrabold text-emerald-700">${mesLabel} • Corte ${cNumStr}</span>
-          </div>
-          ${viajesCorte.map(v => {
-            const t = calcularTotalesViaje(v);
-            return `
-              <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm space-y-2.5">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <div class="flex items-center flex-wrap gap-1.5">
-                      <h3 class="text-sm font-extrabold text-slate-900">Viaje ${v.numero}</h3>
-                      <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">LIQUIDADO</span>
-                      ${v.pagado ? '<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">PAGO</span>' : ''}
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5">${fmtFechaCorta(v.fecha)} • ${v.origen} → ${v.destino}</p>
-                    ${v.fechaLiquidacion ? `<p class="text-[10px] text-emerald-700 font-semibold mt-0.5">Liquidado hasta: ${fmtFechaCorta(v.fechaLiquidacion)}</p>` : ''}
-                  </div>
-                  <div class="text-right">
-                    <p class="text-[10px] text-slate-400 font-semibold uppercase">Total gastos</p>
-                    <p class="text-sm font-extrabold text-emerald-700">$ ${fmtCOP(t.totalGastos)}</p>
-                  </div>
-                </div>
-                <div class="pt-2 border-t border-slate-100">
-                  <button onclick="verViaje('${v.id}')" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5">
-                    <i class="fa-solid fa-eye"></i> Ver viaje
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        `;
-        return;
-      }
-
-      // Vista agrupada: Mes | Corte 1 | Corte 2
-      lista.innerHTML = Array.from(mesesMap.values()).map(m => `
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-extrabold text-slate-900">${m.labelMes}</h3>
-            <span class="text-[10px] font-bold text-slate-500">${m.c1.viajes.length + m.c2.viajes.length} viaje(s)</span>
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" onclick="abrirResumenCorte('${m.labelMes.replace(/'/g, "\\'")}', 1)" ${m.c1.viajes.length === 0 ? 'disabled' : ''} class="p-3 rounded-xl border text-left transition ${m.c1.viajes.length > 0 ? 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 cursor-pointer' : 'border-slate-100 bg-slate-50 opacity-50 cursor-not-allowed'}">
-              <p class="text-xs font-extrabold text-slate-900">Corte 1</p>
-              <p class="text-[10px] text-slate-500">Días 1 – 15</p>
-              <p class="text-[11px] font-bold text-emerald-700 mt-1">${m.c1.viajes.length} viaje(s)</p>
-            </button>
-            <button type="button" onclick="abrirResumenCorte('${m.labelMes.replace(/'/g, "\\'")}', 2)" ${m.c2.viajes.length === 0 ? 'disabled' : ''} class="p-3 rounded-xl border text-left transition ${m.c2.viajes.length > 0 ? 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 cursor-pointer' : 'border-slate-100 bg-slate-50 opacity-50 cursor-not-allowed'}">
-              <p class="text-xs font-extrabold text-slate-900">Corte 2</p>
-              <p class="text-[10px] text-slate-500">Días 16 – 31</p>
-              <p class="text-[11px] font-bold text-emerald-700 mt-1">${m.c2.viajes.length} viaje(s)</p>
-            </button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function abrirResumenCorte(labelMes, corteNum) {
-      const liquidados = obtenerViajesVisibles().filter(v => {
+      const filtro = document.getElementById('mpl-filtro-corte')?.value || 'PENDIENTES';
+      if (filtro === 'PENDIENTES') return todos.filter(v => !v.liquidado);
+      if (filtro === 'TODOS') return todos;
+      const [mes, cNumStr] = filtro.split('|');
+      return todos.filter(v => {
         if (!v.liquidado) return false;
         const info = (v.corteMes && v.corteNum)
           ? { labelMes: v.corteMes, corteNum: Number(v.corteNum) }
           : obtenerClaveCorte(v.fechaLiquidacion || v.fecha);
-        return info.labelMes === labelMes && info.corteNum === corteNum;
+        return info.labelMes === mes && info.corteNum === Number(cNumStr);
       });
-      if (liquidados.length === 0) return;
+    }
 
-      let totalValorViajes = 0;
-      let totalGastos = 0;
-      let totalAnticipos = 0;
-      liquidados.forEach(v => {
-        const t = calcularTotalesViaje(v);
-        totalValorViajes += Number(v.valorViaje) || 0;
-        totalGastos += t.totalGastos;
-        totalAnticipos += t.totalAnticipos;
+    function abrirModalPlanillaConductor() {
+      if (!adminSelectedConductorId) return;
+      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+      const todosCond = (state.viajes || []).filter(v => v.conductorId === adminSelectedConductorId);
+      document.getElementById('mpl-subtitulo').textContent = `Conductor: ${cond ? cond.nombre : ''} • Placa: ${cond ? cond.placa : ''}`;
+
+      // Poblar selector de Periodo / Corte sin mezclar planillas
+      const selFiltro = document.getElementById('mpl-filtro-corte');
+      const badgeEl = document.getElementById('mpl-corte-badge');
+      const cortesSet = new Set();
+      todosCond.filter(v => v.liquidado).forEach(v => {
+        const info = (v.corteMes && v.corteNum)
+          ? { labelMes: v.corteMes, corteNum: Number(v.corteNum) }
+          : obtenerClaveCorte(v.fechaLiquidacion || v.fecha);
+        cortesSet.add(`${info.labelMes}|${info.corteNum}`);
       });
-      const diferenciaTotal = totalAnticipos - totalGastos;
 
-      corteSeleccionadoKey = `${labelMes}|${corteNum}`;
-      document.getElementById('mc-titulo').textContent = `${labelMes} • Corte ${corteNum}`;
-      document.getElementById('mc-viajes').textContent = liquidados.length;
-      document.getElementById('mc-valor-viajes').textContent = `$ ${fmtCOP(totalValorViajes)}`;
-      document.getElementById('mc-gastos').textContent = `$ ${fmtCOP(totalGastos)}`;
-      document.getElementById('mc-anticipos').textContent = `$ ${fmtCOP(totalAnticipos)}`;
-      const difEl = document.getElementById('mc-diferencia');
-      difEl.textContent = `$ ${fmtCOP(diferenciaTotal)}`;
-      difEl.className = `text-sm font-extrabold ${diferenciaTotal >= 0 ? 'text-emerald-700' : 'text-red-600'}`;
+      const cortesArr = Array.from(cortesSet);
+      let optsHtml = '';
+      if (cortesArr.length === 0) {
+        optsHtml = `<option value="">Sin cortes liquidados</option>`;
+      } else {
+        cortesArr.forEach(key => {
+          const [mes, cNum] = key.split('|');
+          optsHtml += `<option value="${key}">Liquidado: ${mes} • Corte ${cNum}</option>`;
+        });
+      }
+      selFiltro.innerHTML = optsHtml;
 
-      document.getElementById('modal-corte-resumen').classList.remove('hidden');
+      if (adminMesLiquidadoSel && adminCorteLiquidadoSel) {
+        const keySel = `${adminMesLiquidadoSel}|${adminCorteLiquidadoSel}`;
+        selFiltro.value = cortesSet.has(keySel) ? keySel : (cortesArr[0] || '');
+        // Ocultar desplegable y mostrar directamente el nombre del corte seleccionado
+        selFiltro.classList.add('hidden');
+        badgeEl.textContent = `${adminMesLiquidadoSel} • Corte ${adminCorteLiquidadoSel}`;
+        badgeEl.classList.remove('hidden');
+      } else {
+        selFiltro.value = cortesArr[0] || '';
+        selFiltro.classList.remove('hidden');
+        badgeEl.classList.add('hidden');
+      }
+
+      renderPlanillaFiltrada();
+      document.getElementById('modal-planilla').classList.remove('hidden');
     }
 
-    function cerrarModalCorte() {
-      document.getElementById('modal-corte-resumen').classList.add('hidden');
+    function obtenerConfigCorteConductor(cond, filtroKey) {
+      const baseDias = cond ? (cond.diasTrabajados ?? 15) : 15;
+      if (!cond || !cond.cortesConfig || !cond.cortesConfig[filtroKey]) {
+        return {
+          diasTrabajados: baseDias,
+          prestamos: cond && filtroKey === 'PENDIENTES' ? (cond.prestamos || 0) : 0,
+          prima: cond && filtroKey === 'PENDIENTES' ? (cond.prima || 0) : 0
+        };
+      }
+      return cond.cortesConfig[filtroKey];
     }
 
-    function verViajesDelCorteSeleccionado() {
-      cerrarModalCorte();
-      corteEnDetalleKey = corteSeleccionadoKey;
-      renderLiquidadosConductor();
+    function renderPlanillaFiltrada() {
+      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+      const cfg = state.configNomina || { saludPct: 4, pensionPct: 4 };
+      const filtroKey = document.getElementById('mpl-filtro-corte')?.value || 'PENDIENTES';
+      const corteCfg = obtenerConfigCorteConductor(cond, filtroKey);
+
+      document.getElementById('cfg-salario-base').value = cond && cond.salario ? '$' + fmtCOP(cond.salario) : '$0';
+      document.getElementById('cfg-comision-pct').value = cond ? (cond.comisionPct ?? 8) : 8;
+      document.getElementById('cfg-salud-pct').value = cfg.saludPct ?? 4;
+      document.getElementById('cfg-pension-pct').value = cfg.pensionPct ?? 4;
+      document.getElementById('cfg-dias-trabajados').value = corteCfg.diasTrabajados ?? 15;
+      document.getElementById('cfg-prestamos').value = corteCfg.prestamos ? '$' + fmtCOP(corteCfg.prestamos) : '';
+      document.getElementById('cfg-prima').value = corteCfg.prima ? '$' + fmtCOP(corteCfg.prima) : '';
+
+      // Si es CONDUCTOR, la planilla se muestra en modo solo lectura
+      const esAdmin = currentUser && currentUser.rol === 'ADMIN';
+      ['cfg-prestamos', 'cfg-prima', 'cfg-dias-trabajados'].forEach(id => {
+        const inp = document.getElementById(id);
+        if (!inp) return;
+        inp.readOnly = !esAdmin;
+        inp.classList.toggle('bg-slate-100', !esAdmin);
+        inp.classList.toggle('text-slate-600', !esAdmin);
+        inp.classList.toggle('cursor-not-allowed', !esAdmin);
+        inp.classList.toggle('bg-white', esAdmin);
+      });
+      const btnGuardarNomina = document.querySelector('#modal-planilla button[onclick="guardarConfigNominaPlanilla()"]');
+      if (btnGuardarNomina) btnGuardarNomina.classList.toggle('hidden', !esAdmin);
+
+      const viajes = obtenerViajesPlanillaFiltrados();
+      const bodyEl = document.getElementById('mpl-body');
+      const footEl = document.getElementById('mpl-foot');
+      const resumenEl = document.getElementById('mpl-resumen');
+
+      let sPeajesEf = 0, sPeajesEl = 0, sCombEf = 0, sCombCr = 0, sAnt = 0, sGExt = 0, sOtros = 0, sOtrosCr = 0, sNoRec = 0, sValor = 0;
+
+      if (viajes.length === 0) {
+        bodyEl.innerHTML = `<tr><td colspan="16" class="text-center py-6 text-slate-400 font-semibold">No hay viajes en este corte.</td></tr>`;
+      } else {
+        bodyEl.innerHTML = viajes.map((v, i) => {
+          const t = calcularTotalesViaje(v);
+          const pEl = Number(v.peajesElectronicos) || 0;
+          const cCr = Number(v.combustibleCredito) || 0;
+          const gEx = Number(v.gastosExternos) || 0;
+          const oCr = Number(v.otrosGastosCredito) || 0;
+          const nRec = Number(v.gastosNoReconocidos) || 0;
+          const valV = Number(v.valorViaje) || 0;
+
+          sPeajesEf += t.totalPeajes;
+          sPeajesEl += pEl;
+          sCombEf += t.totalCombustible;
+          sCombCr += cCr;
+          sAnt += t.totalAnticipos;
+          sGExt += gEx;
+          sOtros += t.totalOtros;
+          sOtrosCr += oCr;
+          sNoRec += nRec;
+          sValor += valV;
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="border border-slate-300 px-1.5 py-1 text-center font-bold">${v.numero || (i + 1)}</td>
+              <td class="border border-slate-300 px-1.5 py-1 whitespace-nowrap">${fmtFechaCorta(v.fecha)}</td>
+              <td class="border border-slate-300 px-1.5 py-1">${v.origen || ''}</td>
+              <td class="border border-slate-300 px-1.5 py-1">${v.destino || ''}</td>
+              <td class="border border-slate-300 px-1.5 py-1">${v.empresaNombre || ''}</td>
+              <td class="border border-slate-300 px-1.5 py-1">${v.manifiesto || ''}</td>
+              <td class="border border-slate-300 px-1.5 py-1">${(v.remisiones || []).join('-')}</td>
+              <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalPeajes)}</td>
+              <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(pEl)}</td>
+              <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalCombustible)}</td>
+              <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(cCr)}</td>
+              <td class="border border-slate-300 px-1.5 py-1 text-right font-bold text-emerald-700">$${fmtCOP(t.totalAnticipos)}</td>
+              <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(gEx)}</td>
+              <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(t.totalOtros)}</td>
+              <td class="border border-slate-300 px-1.5 py-1 text-right">$${fmtCOP(oCr)}</td>
+              <td class="border border-slate-300 px-1.5 py-1 text-right font-extrabold">$${fmtCOP(valV)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      footEl.innerHTML = `
+        <tr>
+          <td colspan="7" class="border border-slate-300 px-2 py-1.5 text-right uppercase">Totales</td>
+          <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sPeajesEf)}</td>
+          <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sPeajesEl)}</td>
+          <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sCombEf)}</td>
+          <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sCombCr)}</td>
+          <td class="border border-slate-300 px-1.5 py-1.5 text-right text-emerald-700">$${fmtCOP(sAnt)}</td>
+          <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sGExt)}</td>
+          <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sOtros)}</td>
+          <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sOtrosCr)}</td>
+          <td class="border border-slate-300 px-1.5 py-1.5 text-right">$${fmtCOP(sValor)}</td>
+        </tr>
+      `;
+
+      const totalCostosGastosAnt = sPeajesEf + sPeajesEl + sCombEf + sCombCr + sAnt + sGExt + sOtros + sOtrosCr;
+      const totalGastosEfectivo = sPeajesEf + sCombEf + sOtros - sNoRec;
+      const diferenciaEfectivo = totalGastosEfectivo - sAnt;
+
+      resumenEl.innerHTML = `
+        <div class="bg-slate-50 rounded-xl p-2 border border-slate-200"><p class="text-[9px] font-bold text-slate-500 uppercase">Costos, gastos y ant.</p><p class="font-extrabold text-slate-900">$${fmtCOP(totalCostosGastosAnt)}</p></div>
+        <div class="bg-amber-50 rounded-xl p-2 border border-amber-200"><p class="text-[9px] font-bold text-amber-700 uppercase">Gastos en efectivo</p><p class="font-extrabold text-amber-800">$${fmtCOP(totalGastosEfectivo)}</p></div>
+        <div class="bg-slate-50 rounded-xl p-2 border border-slate-200"><p class="text-[9px] font-bold text-slate-500 uppercase">No reconocidos</p><p class="font-extrabold text-slate-800">$${fmtCOP(sNoRec)}</p></div>
+        <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-200"><p class="text-[9px] font-bold text-emerald-700 uppercase">Total anticipos</p><p class="font-extrabold text-emerald-800">$${fmtCOP(sAnt)}</p></div>
+        <div class="bg-slate-100 rounded-xl p-2 border border-slate-300"><p class="text-[9px] font-bold text-slate-600 uppercase">Diferencia efectivo</p><p class="font-extrabold ${diferenciaEfectivo >= 0 ? 'text-emerald-700' : 'text-red-600'}">$${fmtCOP(diferenciaEfectivo)}</p></div>
+      `;
+
+      planillaTotalesTemp = { sAnt, sGExt, sPeajesEf, sPeajesEl, sCombEf, sCombCr, sOtros, sOtrosCr, sNoRec, sValor };
+      actualizarCalculosPlanilla();
     }
 
-    function abrirModalPagarViaje(viajeId) {
-      const v = (state.viajes || []).find(x => x.id === viajeId);
-      if (!v) return;
-      viajeAPagarId = viajeId;
-      document.getElementById('mpv-info').textContent = `Viaje ${v.numero} • ${v.origen} → ${v.destino}`;
-      const inp = document.getElementById('mpv-valor');
-      inp.value = v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '';
-      document.getElementById('modal-pagar-viaje').classList.remove('hidden');
-      setTimeout(() => inp.focus(), 100);
+    function actualizarCalculosPlanilla() {
+      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+      const cfg = state.configNomina || { saludPct: 4, pensionPct: 4 };
+      const filtroKey = document.getElementById('mpl-filtro-corte')?.value || 'PENDIENTES';
+      const corteCfg = obtenerConfigCorteConductor(cond, filtroKey);
+
+      const salarioMensual = Number(cond && cond.salario) || 0;
+      const dias = parseInt(document.getElementById('cfg-dias-trabajados')?.value, 10) || corteCfg.diasTrabajados || 0;
+      const comisionPct = Number(cond && cond.comisionPct) || 0;
+      const saludPct = Number(cfg.saludPct) || 0;
+      const pensionPct = Number(cfg.pensionPct) || 0;
+      const prestamos = parseCOP(document.getElementById('cfg-prestamos')?.value);
+      const prima = parseCOP(document.getElementById('cfg-prima')?.value);
+
+      const basico = (salarioMensual / 30) * dias;
+      const comision = planillaTotalesTemp.sValor * (comisionPct / 100);
+      const subtotal = comision + basico;
+      const ibc = subtotal * 0.6;
+
+      const totalGastosEfectivo = planillaTotalesTemp.sPeajesEf + planillaTotalesTemp.sCombEf + planillaTotalesTemp.sOtros - planillaTotalesTemp.sNoRec;
+      const difGastos = totalGastosEfectivo - planillaTotalesTemp.sAnt;
+      const difDev = difGastos > 0 ? difGastos : 0;
+      const difDed = difGastos < 0 ? Math.abs(difGastos) : 0;
+      const salud = ibc * (saludPct / 100);
+      const pension = ibc * (pensionPct / 100);
+      const totalDev = basico + comision + difDev + prima;
+      const totalDed = difDed + salud + pension + prestamos;
+      const totalAPagar = totalDev - totalDed;
+
+      const ibcBox = document.getElementById('mpl-ibc-box');
+      if (ibcBox) {
+        ibcBox.innerHTML = `
+          <h4 class="text-[11px] font-extrabold uppercase text-blue-900">Base y seguridad social</h4>
+          <div class="flex justify-between"><span>Días laborados</span><span class="font-bold">${dias}</span></div>
+          <div class="flex justify-between"><span>VR Base del viaje</span><span class="font-bold">$${fmtCOP(planillaTotalesTemp.sValor)}</span></div>
+          <div class="flex justify-between"><span>Comisión (${comisionPct}%)</span><span class="font-bold">$${fmtCOP(comision)}</span></div>
+          <div class="flex justify-between"><span>Básico</span><span class="font-bold">$${fmtCOP(basico)}</span></div>
+          <div class="flex justify-between border-t border-blue-200 pt-1"><span>Subtotal</span><span class="font-bold">$${fmtCOP(subtotal)}</span></div>
+          <div class="flex justify-between bg-blue-100 rounded-lg px-2 py-1 mt-1 font-extrabold text-blue-950"><span>IBC Seg. Social</span><span>$${fmtCOP(ibc)}</span></div>
+        `;
+      }
+
+      const pagoBox = document.getElementById('mpl-pago-box');
+      if (pagoBox) {
+        pagoBox.innerHTML = `
+          <h4 class="text-[11px] font-extrabold uppercase text-emerald-900">Detalle de pago</h4>
+          <div class="grid grid-cols-3 text-[10px] font-bold text-emerald-800 border-b border-emerald-200 pb-0.5">
+            <span>Detalle</span><span class="text-right">Deveng.</span><span class="text-right">Deduc.</span>
+          </div>
+          <div class="grid grid-cols-3 text-[11px]"><span>Salario</span><span class="text-right">$${fmtCOP(basico)}</span><span class="text-right"></span></div>
+          <div class="grid grid-cols-3 text-[11px]"><span>Comisión</span><span class="text-right">$${fmtCOP(comision)}</span><span class="text-right"></span></div>
+          <div class="grid grid-cols-3 text-[11px]"><span>Dif. gastos</span><span class="text-right">$${fmtCOP(difDev)}</span><span class="text-right text-red-600">$${fmtCOP(difDed)}</span></div>
+          <div class="grid grid-cols-3 text-[11px]"><span>Salud ${saludPct}%</span><span class="text-right"></span><span class="text-right">$${fmtCOP(salud)}</span></div>
+          <div class="grid grid-cols-3 text-[11px]"><span>Pensión ${pensionPct}%</span><span class="text-right"></span><span class="text-right">$${fmtCOP(pension)}</span></div>
+          <div class="grid grid-cols-3 text-[11px]"><span>Préstamos</span><span class="text-right"></span><span class="text-right">$${fmtCOP(prestamos)}</span></div>
+          <div class="grid grid-cols-3 text-[11px]"><span>Prima pagada</span><span class="text-right">$${fmtCOP(prima)}</span><span class="text-right"></span></div>
+          <div class="grid grid-cols-3 text-[11px] font-bold border-t border-emerald-200 pt-0.5"><span>Totales</span><span class="text-right">$${fmtCOP(totalDev)}</span><span class="text-right">$${fmtCOP(totalDed)}</span></div>
+          <div class="flex justify-between bg-emerald-600 text-white rounded-lg px-2.5 py-1.5 mt-1 font-extrabold text-xs"><span>TOTAL A PAGAR</span><span>$${fmtCOP(totalAPagar)}</span></div>
+        `;
+      }
     }
 
-    function cerrarModalPagarViaje() {
-      document.getElementById('modal-pagar-viaje').classList.add('hidden');
-      viajeAPagarId = null;
+    function guardarConfigNominaPlanilla() {
+      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+      if (!cond) return;
+      const filtroKey = document.getElementById('mpl-filtro-corte')?.value || 'PENDIENTES';
+      const diasTrabajados = parseInt(document.getElementById('cfg-dias-trabajados')?.value, 10) || 0;
+      const prestamos = parseCOP(document.getElementById('cfg-prestamos')?.value);
+      const prima = parseCOP(document.getElementById('cfg-prima')?.value);
+      cond.cortesConfig = cond.cortesConfig || {};
+      cond.cortesConfig[filtroKey] = { diasTrabajados, prestamos, prima };
+      saveState();
+      actualizarCalculosPlanilla();
+      showToast('Días, préstamos y prima guardados para este corte.');
     }
 
-    function confirmarPagoViaje() {
-      if (!viajeAPagarId) return;
-      const v = (state.viajes || []).find(x => x.id === viajeAPagarId);
-      if (!v) return;
-      const val = parseCOP(document.getElementById('mpv-valor').value);
-      if (val <= 0) {
-        showToast('Ingresa un valor mayor a $0.', 'warning');
+    function cerrarModalPlanilla() {
+      document.getElementById('modal-planilla').classList.add('hidden');
+    }
+
+    function exportarPlanillaConductorPDF() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('No se pudo cargar el generador de PDF.', 'error');
         return;
       }
-      v.valorViaje = val;
-      v.pagado = true;
-      v.fechaPago = new Date().toISOString().slice(0, 10);
-      cerrarModalPagarViaje();
-      saveState();
-      renderInicio();
-      showToast(`Viaje ${v.numero} marcado como PAGO ($${fmtCOP(val)}).`);
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'letter' });
+
+      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
+      const cfg = state.configNomina || { saludPct: 4, pensionPct: 4 };
+      const viajes = obtenerViajesPlanillaFiltrados();
+      const filtroKey = document.getElementById('mpl-filtro-corte')?.value || 'PENDIENTES';
+      const corteCfg = obtenerConfigCorteConductor(cond, filtroKey);
+
+      const periodoLabel = (adminMesLiquidadoSel && adminCorteLiquidadoSel)
+        ? `${adminMesLiquidadoSel.toUpperCase()} - CORTE ${adminCorteLiquidadoSel}`
+        : (filtroKey.includes('|') ? filtroKey.replace('|', ' - CORTE ').toUpperCase() : 'PLANILLA');
+
+      let periodoPdf = periodoLabel;
+      if (adminMesLiquidadoSel && adminCorteLiquidadoSel) {
+        const rango = Number(adminCorteLiquidadoSel) === 1 ? '01 AL 15' : '16 AL 30';
+        periodoPdf = `${rango} DE ${adminMesLiquidadoSel.toUpperCase()}`;
+      } else if (filtroKey.includes('|')) {
+        const [mesFiltro, cNumFiltro] = filtroKey.split('|');
+        const rango = Number(cNumFiltro) === 1 ? '01 AL 15' : '16 AL 30';
+        periodoPdf = `${rango} DE ${mesFiltro.toUpperCase()}`;
+      }
+
+      // Encabezado
+      doc.setFontSize(13);
+      doc.setFont(undefined, 'bold');
+      doc.text('TRANSPORTADORA EL PORTAL', 139.7, 12, { align: 'center' });
+      doc.setFontSize(10);
+      doc.text(`LIQUIDACIÓN VIAJES DEL MES — PERIODO: ${periodoPdf}`, 139.7, 17, { align: 'center' });
+
+      doc.setFontSize(8.5);
+      doc.text(`CONDUCTOR: ${cond ? cond.nombre.toUpperCase() : ''}`, 10, 24);
+      doc.text(`CÉDULA: ${cond && cond.cedula ? cond.cedula : ''}`, 130, 24);
+      doc.text(`PLACA: ${cond ? cond.placa : ''}`, 215, 24);
+
+      let sPeajesEf = 0, sPeajesEl = 0, sCombEf = 0, sCombCr = 0, sAnt = 0, sGExt = 0, sOtros = 0, sOtrosCr = 0, sNoRec = 0, sValor = 0;
+
+      const bodyRows = viajes.map((v, i) => {
+        const t = calcularTotalesViaje(v);
+        const pEl = Number(v.peajesElectronicos) || 0;
+        const cCr = Number(v.combustibleCredito) || 0;
+        const gEx = Number(v.gastosExternos) || 0;
+        const oCr = Number(v.otrosGastosCredito) || 0;
+        const nRec = Number(v.gastosNoReconocidos) || 0;
+        const valV = Number(v.valorViaje) || 0;
+
+        sPeajesEf += t.totalPeajes; sPeajesEl += pEl; sCombEf += t.totalCombustible; sCombCr += cCr;
+        sAnt += t.totalAnticipos; sGExt += gEx; sOtros += t.totalOtros; sOtrosCr += oCr; sNoRec += nRec; sValor += valV;
+
+        return [
+          v.numero || (i + 1), fmtFechaCorta(v.fecha), v.origen || '', v.destino || '', v.empresaNombre || '',
+          v.manifiesto || '', (v.remisiones || []).join('-'),
+          '$' + fmtCOP(t.totalPeajes), '$' + fmtCOP(pEl), '$' + fmtCOP(t.totalCombustible), '$' + fmtCOP(cCr),
+          '$' + fmtCOP(t.totalAnticipos), '$' + fmtCOP(gEx), '$' + fmtCOP(t.totalOtros), '$' + fmtCOP(oCr), '$' + fmtCOP(valV)
+        ];
+      });
+
+      bodyRows.push([
+        '', '', '', '', '', '', 'TOTALES',
+        '$' + fmtCOP(sPeajesEf), '$' + fmtCOP(sPeajesEl), '$' + fmtCOP(sCombEf), '$' + fmtCOP(sCombCr),
+        '$' + fmtCOP(sAnt), '$' + fmtCOP(sGExt), '$' + fmtCOP(sOtros), '$' + fmtCOP(sOtrosCr), '$' + fmtCOP(sValor)
+      ]);
+
+      doc.autoTable({
+        startY: 27,
+        margin: { left: 8, right: 8 },
+        theme: 'grid',
+        styles: { fontSize: 6.2, cellPadding: 1.2, lineColor: [180, 180, 180], lineWidth: 0.1 },
+        headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 5.8, halign: 'center' },
+        head: [[
+          'N°', 'FECHA', 'ORIGEN', 'DESTINO', 'EMPRESA', 'MANIF.', 'FOLIO/REM.',
+          'PEAJ. EF.', 'PEAJ. EL.', 'COMB. EF.', 'COMB. CR.', 'ANTIC.', 'G. EXT.', 'OTROS', 'OTR. CR.', 'VALOR VIAJE'
+        ]],
+        body: bodyRows,
+        didParseCell: function (data) {
+          if (data.row.index === bodyRows.length - 1) {
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fillColor = [241, 245, 249];
+          }
+        }
+      });
+
+      const finalY = doc.lastAutoTable.finalY + 6;
+      const salarioMensual = Number(cond && cond.salario) || 0;
+      const dias = parseInt(document.getElementById('cfg-dias-trabajados')?.value, 10) || corteCfg.diasTrabajados || 0;
+      const comisionPct = Number(cond && cond.comisionPct) || 0;
+      const saludPct = Number(cfg.saludPct) || 0;
+      const pensionPct = Number(cfg.pensionPct) || 0;
+      const prestamos = parseCOP(document.getElementById('cfg-prestamos')?.value) || corteCfg.prestamos || 0;
+      const prima = parseCOP(document.getElementById('cfg-prima')?.value) || corteCfg.prima || 0;
+
+      const totalCostosGastosAnt = sPeajesEf + sPeajesEl + sCombEf + sCombCr + sAnt + sGExt + sOtros + sOtrosCr;
+      const totalGastosEfectivo = sPeajesEf + sCombEf + sOtros - sNoRec;
+      const diferenciaEfectivo = totalGastosEfectivo - sAnt;
+
+      const basico = (salarioMensual / 30) * dias;
+      const comision = sValor * (comisionPct / 100);
+      const subtotal = comision + basico;
+      const ibc = subtotal * 0.6;
+      const difDev = diferenciaEfectivo > 0 ? diferenciaEfectivo : 0;
+      const difDed = diferenciaEfectivo < 0 ? Math.abs(diferenciaEfectivo) : 0;
+      const salud = ibc * (saludPct / 100);
+      const pension = ibc * (pensionPct / 100);
+      const totalDev = basico + comision + difDev + prima;
+      const totalDed = difDed + salud + pension + prestamos;
+      const totalAPagar = totalDev - totalDed;
+
+      // Cuadro 1: Costos y gastos (izquierda)
+      doc.autoTable({
+        startY: finalY,
+        margin: { left: 8 },
+        tableWidth: 82,
+        theme: 'grid',
+        styles: { fontSize: 7, cellPadding: 1.5 },
+        headStyles: { fillColor: [51, 65, 85], textColor: 255 },
+        head: [['RESUMEN DE GASTOS', 'VALOR']],
+        body: [
+          ['Total costos, gastos y ant.', '$' + fmtCOP(totalCostosGastosAnt)],
+          ['Total gastos en efectivo', '$' + fmtCOP(totalGastosEfectivo)],
+          ['Gastos no reconocidos', '$' + fmtCOP(sNoRec)],
+          ['Total anticipos', '$' + fmtCOP(sAnt)],
+          ['Diferencia en efectivo', '$' + fmtCOP(diferenciaEfectivo)],
+          ['Días trabajados', String(dias)],
+          ['Comisión', `${comisionPct}%`]
+        ]
+      });
+
+      // Cuadro 2: Base y seguridad social (centro)
+      doc.autoTable({
+        startY: finalY,
+        margin: { left: 98 },
+        tableWidth: 78,
+        theme: 'grid',
+        styles: { fontSize: 7, cellPadding: 1.5 },
+        headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+        head: [['BASE Y SEGURIDAD SOCIAL', 'VALOR']],
+        body: [
+          ['Días laborados', String(dias)],
+          ['VR Base del viaje', '$' + fmtCOP(sValor)],
+          [`Comisión (${comisionPct}%)`, '$' + fmtCOP(comision)],
+          ['Básico', '$' + fmtCOP(basico)],
+          ['Subtotal', '$' + fmtCOP(subtotal)],
+          ['IBC Seg. Social', '$' + fmtCOP(ibc)]
+        ]
+      });
+
+      // Cuadro 3: Detalle de pago (derecha)
+      doc.autoTable({
+        startY: finalY,
+        margin: { left: 184 },
+        tableWidth: 87,
+        theme: 'grid',
+        styles: { fontSize: 7, cellPadding: 1.5 },
+        headStyles: { fillColor: [5, 150, 105], textColor: 255 },
+        head: [['DETALLE', 'DEVENG.', 'DEDUC.']],
+        body: [
+          ['Salario', '$' + fmtCOP(basico), ''],
+          ['Comisión', '$' + fmtCOP(comision), ''],
+          ['Diferencia gastos', '$' + fmtCOP(difDev), '$' + fmtCOP(difDed)],
+          [`Salud ${saludPct}%`, '', '$' + fmtCOP(salud)],
+          [`Pensión ${pensionPct}%`, '', '$' + fmtCOP(pension)],
+          ['Préstamos', '', '$' + fmtCOP(prestamos)],
+          ['Prima pagada', '$' + fmtCOP(prima), ''],
+          ['TOTALES', '$' + fmtCOP(totalDev), '$' + fmtCOP(totalDed)],
+          [{ content: 'TOTAL A PAGAR', styles: { fontStyle: 'bold', fillColor: [5, 150, 105], textColor: 255 } },
+           { content: '$' + fmtCOP(totalAPagar), colSpan: 2, styles: { fontStyle: 'bold', fillColor: [5, 150, 105], textColor: 255, halign: 'right' } }]
+        ]
+      });
+
+      doc.save(`Liquidacion_${cond ? cond.placa : 'cond'}_${periodoLabel.replace(/\s+/g, '_')}.pdf`);
+      showToast('Liquidación PDF descargada.');
     }
 
-    function abrirModalRevisarViaje(viajeId) {
-      const v = (state.viajes || []).find(x => x.id === viajeId);
+    function abrirModalRevisarViaje(id) {
+      const v = (state.viajes || []).find(x => x.id === id);
       if (!v) return;
-      viajeARevisarId = viajeId;
+      viajeARevisarId = id;
       document.getElementById('mrv-titulo').textContent = `Viaje ${v.numero} • ${v.origen} → ${v.destino}`;
       document.getElementById('mrv-manifiesto').value = v.manifiesto || '';
       document.getElementById('mrv-peajes-elec').value = v.peajesElectronicos ? '$' + fmtCOP(v.peajesElectronicos) : '';
@@ -1767,463 +2050,193 @@
       v.otrosGastosCredito = parseCOP(document.getElementById('mrv-otros-credito').value);
       v.gastosNoReconocidos = parseCOP(document.getElementById('mrv-no-reconocidos').value);
       v.revisado = true;
-      v.fechaRevision = new Date().toISOString().slice(0, 10);
       cerrarModalRevisarViaje();
       saveState();
       renderInicio();
       showToast(`Viaje ${v.numero} marcado como REVISADO.`);
     }
 
-    function cerrarModalPlanilla() {
-      document.getElementById('modal-planilla').classList.add('hidden');
+    function abrirModalPagarViaje(id) {
+      const v = (state.viajes || []).find(x => x.id === id);
+      if (!v) return;
+      viajeAPagarId = id;
+      document.getElementById('mpv-info').textContent = `Viaje ${v.numero} • ${v.origen} → ${v.destino}`;
+      document.getElementById('mpv-valor').value = v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '';
+      document.getElementById('modal-pagar-viaje').classList.remove('hidden');
     }
 
-    function exportarPlanillaConductorExcel() {
-      if (!adminSelectedConductorId || typeof XLSX === 'undefined') return;
-      const cond = (state.conductores || []).find(c => c.id === adminSelectedConductorId);
-      const viajes = (state.viajes || []).filter(v => v.conductorId === adminSelectedConductorId);
-      const rows = viajes.map((v, i) => {
-        const t = calcularTotalesViaje(v);
-        return {
-          'N°': v.numero || (i + 1),
-          'FECHA': v.fecha,
-          'ORIGEN': v.origen,
-          'DESTINO': v.destino,
-          'EMPRESA': v.empresaNombre,
-          'MANIFIESTO': v.manifiesto || '',
-          'FOLIO / REMISION': (v.remisiones || []).join('-'),
-          'PEAJES EFECTIVO': t.totalPeajes,
-          'PEAJES ELECTRONICOS': Number(v.peajesElectronicos) || 0,
-          'COMBUSTIBLE EN EFECTIVO': t.totalCombustible,
-          'COMBUSTIBLE A CREDITO': Number(v.combustibleCredito) || 0,
-          'ANTICIPOS': t.totalAnticipos,
-          'GASTOS EXTERNOS': Number(v.gastosExternos) || 0,
-          'OTROS GASTOS': t.totalOtros,
-          'OTROS GASTOS CREDITO': Number(v.otrosGastosCredito) || 0,
-          'GASTOS NO RECONOCIDOS': Number(v.gastosNoReconocidos) || 0,
-          'VALOR VIAJE': Number(v.valorViaje) || 0
-        };
-      });
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Planilla');
-      XLSX.writeFile(wb, `Planilla_${(cond?.placa || 'CONDUCTOR')}_${new Date().toISOString().slice(0, 10)}.xlsx`);
-      showToast('Planilla Excel descargada.');
+    function cerrarModalPagarViaje() {
+      document.getElementById('modal-pagar-viaje').classList.add('hidden');
+      viajeAPagarId = null;
     }
 
-    function eliminarViaje(id) {
-      if (!tienePermiso('eliminar_viajes')) {
-        showToast('No tienes permiso para eliminar viajes.', 'warning');
+    function confirmarPagoViaje() {
+      if (!viajeAPagarId) return;
+      const v = (state.viajes || []).find(x => x.id === viajeAPagarId);
+      if (!v) return;
+      const val = parseCOP(document.getElementById('mpv-valor').value);
+      if (val <= 0) {
+        showToast('Ingresa un valor mayor a 0.', 'warning');
         return;
       }
-      openConfirm('Eliminar viaje', '¿Seguro que deseas eliminar este viaje de forma permanente?', () => {
-        state.viajes = state.viajes.filter(v => v.id !== id);
-        saveState();
-        renderInicio();
-        showToast('Viaje eliminado.');
-      });
-    }
-
-    function poblarSelectsBase() {
-      const selCond = document.getElementById('f-conductor');
-      if (selCond) {
-        selCond.innerHTML = (state.conductores || []).map(c =>
-          `<option value="${c.id}">${c.nombre} (${c.placa})</option>`
-        ).join('');
-      }
-      const dlCiu = document.getElementById('ciudades-colombia');
-      if (dlCiu) {
-        dlCiu.innerHTML = CIUDADES_COLOMBIA.map(c => `<option value="${c}"></option>`).join('');
-      }
-      const dlTer = document.getElementById('terceros-list');
-      if (dlTer) {
-        dlTer.innerHTML = (state.terceros || []).map(t => `<option value="${t.nit} - ${t.nombre}"></option>`).join('');
-      }
-    }
-
-    function onConductorChange() {
-      const id = document.getElementById('f-conductor').value;
-      const cond = (state.conductores || []).find(c => c.id === id);
-      if (cond) {
-        document.getElementById('f-placa').value = cond.placa;
-      }
-    }
-
-    function buscarCiudadEnForm(campo) {
-      const input = document.getElementById('f-' + campo);
-      const box = document.getElementById(campo + '-results');
-      if (!input || !box) return;
-      const q = input.value.trim().toLowerCase();
-      const matches = CIUDADES_COLOMBIA.filter(c => !q || c.toLowerCase().includes(q)).slice(0, 8);
-      if (matches.length === 0) {
-        box.classList.add('hidden');
-        return;
-      }
-      box.innerHTML = matches.map(c =>
-        `<button type="button" onmousedown="seleccionarCiudad('${campo}', '${c.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 font-medium">${c}</button>`
-      ).join('');
-      box.classList.remove('hidden');
-    }
-
-    function seleccionarCiudad(campo, ciudad) {
-      document.getElementById('f-' + campo).value = ciudad;
-      document.getElementById(campo + '-results').classList.add('hidden');
-    }
-
-    function buscarEmpresaEnForm() {
-      const q = document.getElementById('f-empresa-search').value.trim().toLowerCase();
-      const box = document.getElementById('empresa-results');
-      const notFound = document.getElementById('empresa-not-found');
-      if (!q) {
-        box.classList.add('hidden');
-        notFound.classList.add('hidden');
-        return;
-      }
-      const matches = (state.empresas || []).filter(
-        e => e.nombre.toLowerCase().includes(q) || String(e.nit).toLowerCase().includes(q)
-      );
-      if (matches.length === 0) {
-        box.classList.add('hidden');
-        notFound.classList.remove('hidden');
-        return;
-      }
-      notFound.classList.add('hidden');
-      box.innerHTML = matches.map(e =>
-        `<button type="button" onclick="seleccionarEmpresa('${e.nit}', '${e.nombre.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100">
-          <span class="font-bold text-slate-800">${e.nombre}</span>
-          <span class="text-slate-500 ml-1">(${e.nit})</span>
-        </button>`
-      ).join('');
-      box.classList.remove('hidden');
-    }
-
-    function abrirFormularioNuevo() {
-      openFormViaje(null);
-    }
-
-    function openFormViaje(id = null) {
-      poblarSelectsBase();
-      document.getElementById('form-viaje').reset();
-      document.getElementById('remisiones-container').innerHTML = '';
-      document.getElementById('anticipos-container').innerHTML = '';
-      document.getElementById('combustible-container').innerHTML = '';
-      limpiarEmpresaSeleccionada();
-      setTipoFactura(true);
-      formGastosTemp = [];
-      formFotoBase64 = '';
-      document.getElementById('g-foto-preview').classList.add('hidden');
-
-      const title = document.getElementById('form-title');
-      if (id) {
-        const v = state.viajes.find(x => x.id === id);
-        if (!v) return;
-        if (title) title.textContent = `Editar Viaje ${v.numero}`;
-        document.getElementById('f-id').value = v.id;
-        document.getElementById('f-numero').value = v.numero || '';
-        document.getElementById('f-fecha').value = v.fecha || '';
-        document.getElementById('f-conductor').value = v.conductorId || '';
-        document.getElementById('f-placa').value = v.placaSnapshot || '';
-        document.getElementById('f-origen').value = v.origen || '';
-        document.getElementById('f-destino').value = v.destino || '';
-        if (v.empresaNombre) seleccionarEmpresa(v.empresaNit || '', v.empresaNombre);
-        document.getElementById('f-valor-viaje').value = v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '';
-        const inpValViaje = document.getElementById('f-valor-viaje');
-        const bloquearValor = Boolean(v.pagado && currentUser && currentUser.rol !== 'ADMIN');
-        inpValViaje.readOnly = bloquearValor;
-        inpValViaje.classList.toggle('bg-slate-100', bloquearValor);
-        inpValViaje.classList.toggle('text-slate-500', bloquearValor);
-        document.getElementById('f-toneladas').value = v.toneladas || '';
-        (v.remisiones || []).forEach(r => agregarFilaRemision(r));
-        (v.anticipos || []).forEach(a => agregarFilaAnticipo(a.fecha, a.valor));
-        (v.combustible || []).forEach(c => agregarFilaCombustible(c.galones, c.valor, c.foto || ''));
-        formGastosTemp = JSON.parse(JSON.stringify(v.gastos || []));
-      } else {
-        if (title) title.textContent = 'Registrar Viaje';
-        const inpValViaje = document.getElementById('f-valor-viaje');
-        inpValViaje.readOnly = false;
-        inpValViaje.classList.remove('bg-slate-100', 'text-slate-500');
-        document.getElementById('f-id').value = '';
-        document.getElementById('f-fecha').value = new Date().toISOString().slice(0, 10);
-        document.getElementById('f-numero').value = String((state.viajes || []).length + 1);
-        if (currentUser && currentUser.conductorId) {
-          document.getElementById('f-conductor').value = currentUser.conductorId;
-        }
-        onConductorChange();
-        agregarFilaRemision('');
-        agregarFilaAnticipo(new Date().toISOString().slice(0, 10), '');
-        agregarFilaCombustible('', '', '');
-      }
-
-      renderGastosTemp();
-      recalcularResumenForm();
-      irAVista('form');
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (!parsed.usuarios || !Array.isArray(parsed.usuarios) || parsed.usuarios.length === 0) {
-            parsed.usuarios = crearEstadoInicial().usuarios;
-          }
-          return parsed;
-        }
-      } catch (e) {
-        console.warn('No se pudo leer localStorage, usando datos por defecto.', e);
-      }
-      return crearEstadoInicial();
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        showToast('Error al guardar localmente (espacio lleno).', 'error');
-      }
-      if (typeof window.syncToCloud === 'function') {
-        window.syncToCloud(state);
-      }
-    }
-
-    function seleccionarEmpresa(nit, nombre) {
-      document.getElementById('f-empresa-nit').value = nit;
-      document.getElementById('f-empresa-nombre').value = nombre;
-      document.getElementById('f-empresa-search').value = nombre;
-      document.getElementById('empresa-results').classList.add('hidden');
-      document.getElementById('empresa-not-found').classList.add('hidden');
-      document.getElementById('empresa-selected-text').textContent = `${nombre} (NIT: ${nit || 'N/A'})`;
-      document.getElementById('empresa-selected-badge').classList.remove('hidden');
-    }
-
-    function limpiarEmpresaSeleccionada() {
-      document.getElementById('f-empresa-nit').value = '';
-      document.getElementById('f-empresa-nombre').value = '';
-      document.getElementById('f-empresa-search').value = '';
-      document.getElementById('empresa-selected-badge').classList.add('hidden');
-      document.getElementById('empresa-not-found').classList.add('hidden');
-    }
-
-    function abrirModalNuevaEmpresa() {
-      document.getElementById('me-nombre').value = document.getElementById('f-empresa-search').value.trim();
-      document.getElementById('me-nit').value = '';
-      document.getElementById('modal-empresa').classList.remove('hidden');
-    }
-
-    function cerrarModalEmpresa() {
-      document.getElementById('modal-empresa').classList.add('hidden');
-    }
-
-    function guardarEmpresaDesdeModal() {
-      const nit = document.getElementById('me-nit').value.trim();
-      const nombre = document.getElementById('me-nombre').value.trim();
-      if (!nit || !nombre) {
-        showToast('Ingresa NIT y Razón social.', 'warning');
-        return;
-      }
-      state.empresas.push({ nit, nombre });
+      v.valorViaje = val;
+      v.pagado = true;
+      cerrarModalPagarViaje();
       saveState();
-      cerrarModalEmpresa();
-      seleccionarEmpresa(nit, nombre);
-      showToast('Empresa registrada correctamente.');
+      renderInicio();
+      showToast(`Viaje ${v.numero} marcado como PAGO.`);
     }
 
-    function agregarFilaRemision(val = '') {
-      const div = document.createElement('div');
-      div.className = 'flex items-center gap-2';
-      div.innerHTML = `
-        <input type="text" class="f-remision-input flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs" placeholder="N° Remisión o Manifiesto" value="${val}" />
-        <button type="button" onclick="this.parentElement.remove()" class="p-2 text-red-500 hover:bg-red-50 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
-      `;
-      document.getElementById('remisiones-container').appendChild(div);
+    function cerrarModalCorte() {
+      document.getElementById('modal-corte-resumen').classList.add('hidden');
     }
 
-    function agregarFilaAnticipo(fecha = '', valor = '') {
-      const div = document.createElement('div');
-      div.className = 'grid grid-cols-12 gap-2 items-center';
-      const valFmt = valor ? '$' + fmtCOP(valor) : '';
-      div.innerHTML = `
-        <input type="date" class="f-anticipo-fecha col-span-5 min-w-0 max-w-full box-border appearance-none rounded-xl border border-slate-300 px-2 py-2 text-xs bg-white" value="${fecha}" />
-        <input type="text" inputmode="numeric" oninput="formatearInputMoneda(this); recalcularResumenForm();" class="f-anticipo-valor col-span-6 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold bg-white" placeholder="$0" value="${valFmt}" />
-        <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="col-span-1 text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
-      `;
-      document.getElementById('anticipos-container').appendChild(div);
+    function verViajesDelCorteSeleccionado() {
+      if (!corteSeleccionadoKey) return;
+      corteEnDetalleKey = corteSeleccionadoKey;
+      cerrarModalCorte();
+      renderLiquidadosConductor();
     }
 
-    function previewFotoCombustible(input) {
-      const file = input.files[0];
-      if (!file) return;
-      const row = input.closest('.f-comb-row');
-      const img = row.querySelector('.f-comb-preview');
-      const reader = new FileReader();
-      reader.onload = e => {
-        row.dataset.foto = e.target.result;
-        img.src = e.target.result;
-        img.classList.remove('hidden');
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function agregarFilaCombustible(galones = '', valor = '', foto = '') {
-      const div = document.createElement('div');
-      div.className = 'f-comb-row bg-slate-50 p-2 rounded-xl border border-slate-200 space-y-2';
-      div.dataset.foto = foto || '';
-      const valFmt = valor ? '$' + fmtCOP(valor) : '';
-      div.innerHTML = `
-        <div class="grid grid-cols-12 gap-2 items-center">
-          <input type="number" min="0" step="any" class="f-comb-gal col-span-5 rounded-xl border border-slate-300 px-2.5 py-2 text-xs bg-white" placeholder="Galones" value="${galones}" />
-          <input type="text" inputmode="numeric" oninput="formatearInputMoneda(this); recalcularResumenForm();" class="f-comb-val col-span-6 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold bg-white" placeholder="$0" value="${valFmt}" />
-          <button type="button" onclick="this.closest('.f-comb-row').remove(); recalcularResumenForm();" class="col-span-1 text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
-        </div>
-        <div class="flex items-center gap-2">
-          <label class="cursor-pointer text-[11px] font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-lg flex items-center gap-1">
-            <i class="fa-solid fa-camera"></i> Foto recibo
-            <input type="file" accept="image/*" capture="environment" onchange="previewFotoCombustible(this)" class="hidden" />
-          </label>
-          <img class="f-comb-preview ${foto ? '' : 'hidden'} w-9 h-9 object-cover rounded-lg border border-slate-300" src="${foto || ''}" alt="Combustible" />
-        </div>
-      `;
-      document.getElementById('combustible-container').appendChild(div);
-    }
-
-    function setTipoFactura(conFac) {
-      formConFactura = conFac;
-      const btnCon = document.getElementById('btn-tipo-con');
-      const btnSin = document.getElementById('btn-tipo-sin');
-      const inpFac = document.getElementById('g-factura');
-      const inpTer = document.getElementById('g-tercero');
-
-      if (conFac) {
-        btnCon.className = 'px-2.5 py-1 rounded-md bg-white text-blue-900 shadow-sm';
-        btnSin.className = 'px-2.5 py-1 rounded-md text-slate-600';
-        inpFac.value = '';
-        inpFac.readOnly = false;
-        inpFac.classList.remove('bg-slate-100');
-        inpTer.value = '';
-        inpTer.readOnly = false;
-        inpTer.classList.remove('bg-slate-100');
-      } else {
-        btnSin.className = 'px-2.5 py-1 rounded-md bg-white text-blue-900 shadow-sm';
-        btnCon.className = 'px-2.5 py-1 rounded-md text-slate-600';
-        inpFac.value = '0';
-        inpFac.readOnly = true;
-        inpFac.classList.add('bg-slate-100');
-        inpTer.value = '222222222 - Cuantías Menores / Sin Factura';
-        inpTer.readOnly = true;
-        inpTer.classList.add('bg-slate-100');
-      }
-    }
-
-    function onConceptoGastoChange() {
-      // Sin aviso visual; los peajes se siguen contabilizando individualmente como 1 unidad.
-    }
-
-    function recalcularTotalGasto() {
-      const sub = parseCOP(document.getElementById('g-subtotal').value);
-      const iva = parseCOP(document.getElementById('g-iva').value);
-      if (sub > 0 || iva > 0) document.getElementById('g-total').value = '$' + fmtCOP(sub + iva);
-    }
-
-    function previewFotoGasto(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        formFotoBase64 = e.target.result;
-        const img = document.getElementById('g-foto-preview');
-        img.src = formFotoBase64;
-        img.classList.remove('hidden');
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function agregarGastoALista() {
-      const numFactura = document.getElementById('g-factura').value.trim();
-      const concepto = document.getElementById('g-concepto').value;
-      const cantPeajes = concepto === 'Peaje' ? 1 : 0;
-      const descripcion = document.getElementById('g-descripcion').value.trim();
-      const terceroRaw = document.getElementById('g-tercero').value.trim();
-      const subtotal = parseCOP(document.getElementById('g-subtotal').value);
-      const iva = parseCOP(document.getElementById('g-iva').value);
-      const total = parseCOP(document.getElementById('g-total').value);
-
-      if (formConFactura && !numFactura) {
-        showToast('El N° de factura es obligatorio.', 'warning');
-        return;
-      }
-      if (!descripcion) {
-        showToast('Ingresa una descripción del gasto.', 'warning');
-        return;
-      }
-      if (total <= 0) {
-        showToast('El valor total debe ser mayor a 0.', 'warning');
-        return;
-      }
-      if (Math.abs((subtotal + iva) - total) > 1) {
-        showToast('Coherencia inválida: Subtotal + IVA debe ser igual al Total.', 'error');
-        return;
-      }
-
-      const [tNit, ...tNomParts] = terceroRaw.split(' - ');
-      const terceroNit = formConFactura ? (tNit || '222222222') : '222222222';
-      const terceroNombre = formConFactura ? (tNomParts.join(' - ') || tNit) : 'Cuantías Menores / Sin Factura';
-
-      formGastosTemp.push({
-        id: 'g-' + Date.now(),
-        conFactura: formConFactura,
-        numFactura: formConFactura ? numFactura : '0',
-        concepto,
-        cantidadPeajes: cantPeajes,
-        descripcion,
-        terceroNit,
-        terceroNombre,
-        subtotal,
-        iva,
-        total,
-        foto: formFotoBase64
+    function abrirResumenCorteConductor(labelMes, corteNum) {
+      const liquidados = obtenerViajesVisibles().filter(v => {
+        if (!v.liquidado) return false;
+        const info = (v.corteMes && v.corteNum)
+          ? { labelMes: v.corteMes, corteNum: Number(v.corteNum) }
+          : obtenerClaveCorte(v.fechaLiquidacion || v.fecha);
+        return info.labelMes === labelMes && info.corteNum === Number(corteNum);
       });
 
-      document.getElementById('g-descripcion').value = '';
-      document.getElementById('g-subtotal').value = '';
-      document.getElementById('g-iva').value = '$0';
-      document.getElementById('g-total').value = '';
-      if (formConFactura) document.getElementById('g-factura').value = '';
-      formFotoBase64 = '';
-      document.getElementById('g-foto-preview').classList.add('hidden');
-      document.getElementById('g-foto').value = '';
+      let totalValorViajes = 0, totalGastos = 0, totalAnticipos = 0;
+      let sPeajesEf = 0, sCombEf = 0, sOtros = 0, sNoRec = 0;
+      liquidados.forEach(v => {
+        const t = calcularTotalesViaje(v);
+        totalValorViajes += Number(v.valorViaje) || 0;
+        totalGastos += t.totalGastos;
+        totalAnticipos += t.totalAnticipos;
+        sPeajesEf += t.totalPeajes;
+        sCombEf += t.totalCombustible;
+        sOtros += t.totalOtros;
+        sNoRec += Number(v.gastosNoReconocidos) || 0;
+      });
+      const diferenciaTotal = totalAnticipos - totalGastos;
 
-      renderGastosTemp();
-      recalcularResumenForm();
-      showToast('Gasto agregado.');
+      const condId = currentUser && currentUser.conductorId ? currentUser.conductorId : liquidados[0]?.conductorId;
+      const cond = (state.conductores || []).find(c => c.id === condId);
+      const cfg = state.configNomina || { saludPct: 4, pensionPct: 4 };
+      const corteCfg = obtenerConfigCorteConductor(cond, `${labelMes}|${corteNum}`);
+      const basico = ((Number(cond && cond.salario) || 0) / 30) * (Number(corteCfg.diasTrabajados) || 0);
+      const comision = totalValorViajes * ((Number(cond && cond.comisionPct) || 0) / 100);
+      const ibc = (comision + basico) * 0.6;
+      const difGastos = (sPeajesEf + sCombEf + sOtros - sNoRec) - totalAnticipos;
+      const difDev = difGastos > 0 ? difGastos : 0;
+      const difDed = difGastos < 0 ? Math.abs(difGastos) : 0;
+      const salud = ibc * ((Number(cfg.saludPct) || 0) / 100);
+      const pension = ibc * ((Number(cfg.pensionPct) || 0) / 100);
+      const totalAPagar = (basico + comision + difDev + (Number(corteCfg.prima) || 0)) - (difDed + salud + pension + (Number(corteCfg.prestamos) || 0));
+
+      corteSeleccionadoKey = `${labelMes}|${corteNum}`;
+      document.getElementById('mc-titulo').textContent = `${labelMes} • Corte ${corteNum}`;
+      document.getElementById('mc-viajes').textContent = liquidados.length;
+      document.getElementById('mc-valor-viajes').textContent = `$ ${fmtCOP(totalValorViajes)}`;
+      document.getElementById('mc-gastos').textContent = `$ ${fmtCOP(totalGastos)}`;
+      document.getElementById('mc-anticipos').textContent = `$ ${fmtCOP(totalAnticipos)}`;
+      const difEl = document.getElementById('mc-diferencia');
+      difEl.textContent = `$ ${fmtCOP(diferenciaTotal)}`;
+      difEl.className = `text-sm font-extrabold ${diferenciaTotal >= 0 ? 'text-emerald-700' : 'text-red-600'}`;
+      const totPagarEl = document.getElementById('mc-total-pagar');
+      if (totPagarEl) totPagarEl.textContent = `$ ${fmtCOP(totalAPagar)}`;
+
+      document.getElementById('modal-corte-resumen').classList.remove('hidden');
     }
 
-    function eliminarGastoTemp(idx) {
-      formGastosTemp.splice(idx, 1);
-      renderGastosTemp();
-      recalcularResumenForm();
+    function verPlanillaDesdeCorteConductor() {
+      if (!corteSeleccionadoKey) return;
+      const [labelMes, cNumStr] = corteSeleccionadoKey.split('|');
+      const condId = currentUser && currentUser.conductorId ? currentUser.conductorId : null;
+      if (!condId) {
+        showToast('No tienes un conductor vinculado.', 'warning');
+        return;
+      }
+      cerrarModalCorte();
+      adminSelectedConductorId = condId;
+      adminMesLiquidadoSel = labelMes;
+      adminCorteLiquidadoSel = Number(cNumStr);
+      abrirModalPlanillaConductor();
     }
 
-    function renderGastosTemp() {
-      const box = document.getElementById('gastos-agregados-list');
-      const total = formGastosTemp.reduce((a, g) => a + (Number(g.total) || 0), 0);
-      document.getElementById('form-total-gastos-badge').textContent = `$ ${fmtCOP(total)}`;
+    function renderLiquidadosConductor() {
+      const lista = document.getElementById('listaLiquidados');
+      if (!lista) return;
+      const liquidados = obtenerViajesVisibles().filter(v => v.liquidado);
+      const totalGastos = liquidados.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
+      document.getElementById('statLiquidadosCount').textContent = liquidados.length;
+      document.getElementById('statLiquidadosGastos').textContent = `$ ${fmtCOP(totalGastos)}`;
 
-      if (formGastosTemp.length === 0) {
-        box.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">Aún no has agregado gastos adicionales o peajes.</p>`;
+      if (liquidados.length === 0) {
+        lista.innerHTML = `<div class="bg-white rounded-2xl p-6 border border-slate-200 text-center text-xs text-slate-500">Aún no tienes viajes liquidados.</div>`;
         return;
       }
 
-      box.innerHTML = formGastosTemp.map((g, i) => `
-        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
-          <div class="min-w-0">
-            <p class="font-bold text-slate-800 truncate">${g.descripcion}</p>
-            <p class="text-[10px] text-slate-500">
-              ${g.concepto}${g.concepto === 'Peaje' ? ` (${g.cantidadPeajes})` : ''} • Fact: ${g.numFactura} • NIT: ${g.terceroNit}
-              ${g.foto ? '<i class="fa-solid fa-camera text-emerald-600 ml-1"></i>' : ''}
-            </p>
+      if (corteEnDetalleKey) {
+        const [labelMes, cNumStr] = corteEnDetalleKey.split('|');
+        const delCorte = liquidados
+          .filter(v => {
+            const info = (v.corteMes && v.corteNum)
+              ? { labelMes: v.corteMes, corteNum: Number(v.corteNum) }
+              : obtenerClaveCorte(v.fechaLiquidacion || v.fecha);
+            return info.labelMes === labelMes && info.corteNum === Number(cNumStr);
+          })
+          .sort((a, b) => (parseInt(a.numero, 10) || 0) - (parseInt(b.numero, 10) || 0));
+
+        lista.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="corteEnDetalleKey=null; renderLiquidadosConductor();" class="text-xs font-bold text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-xl">
+              <i class="fa-solid fa-arrow-left"></i> Volver a cortes
+            </button>
+            <span class="text-xs font-extrabold text-emerald-800">${labelMes} • Corte ${cNumStr}</span>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="font-extrabold text-blue-900">$ ${fmtCOP(g.total)}</span>
-            <button type="button" onclick="eliminarGastoTemp(${i})" class="text-red-500 hover:bg-red-100 p-1 rounded-lg"><i class="fa-solid fa-xmark"></i></button>
+          ${delCorte.map(v => {
+            const t = calcularTotalesViaje(v);
+            return `
+              <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm flex items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-sm font-extrabold text-slate-900">Viaje ${v.numero}</h4>
+                  <p class="text-[11px] text-slate-500">${fmtFechaCorta(v.fecha)} • ${v.origen} → ${v.destino}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold text-amber-600">$${fmtCOP(t.totalGastos)}</span>
+                  <button type="button" onclick="verViaje('${v.id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold">Ver</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        `;
+        return;
+      }
+
+      const mesesMap = new Map();
+      liquidados.forEach(v => {
+        const info = (v.corteMes && v.corteNum)
+          ? { labelMes: v.corteMes, corteNum: Number(v.corteNum) }
+          : obtenerClaveCorte(v.fechaLiquidacion || v.fecha);
+        if (!mesesMap.has(info.labelMes)) mesesMap.set(info.labelMes, { labelMes: info.labelMes, c1: 0, c2: 0 });
+        const m = mesesMap.get(info.labelMes);
+        if (info.corteNum === 1) m.c1++; else m.c2++;
+      });
+
+      lista.innerHTML = Array.from(mesesMap.values()).map(m => `
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
+          <h3 class="text-sm font-extrabold text-slate-900">${m.labelMes}</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="abrirResumenCorteConductor('${m.labelMes.replace(/'/g, "\\'")}', 1)" ${m.c1 === 0 ? 'disabled' : ''} class="p-3 rounded-xl border text-left transition ${m.c1 > 0 ? 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-50 border-slate-200 opacity-50'}">
+              <p class="text-xs font-extrabold text-emerald-900">Corte 1</p>
+              <p class="text-[11px] text-emerald-700 font-semibold">${m.c1} viaje(s)</p>
+            </button>
+            <button type="button" onclick="abrirResumenCorteConductor('${m.labelMes.replace(/'/g, "\\'")}', 2)" ${m.c2 === 0 ? 'disabled' : ''} class="p-3 rounded-xl border text-left transition ${m.c2 > 0 ? 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-50 border-slate-200 opacity-50'}">
+              <p class="text-xs font-extrabold text-emerald-900">Corte 2</p>
+              <p class="text-[11px] text-emerald-700 font-semibold">${m.c2} viaje(s)</p>
+            </button>
           </div>
         </div>
       `).join('');
@@ -2309,8 +2322,8 @@
 
       const tot = calcularTotalesViaje(viajeObj);
       openConfirm(
-        `Verificar Viaje ${numero}`,
-        `Ruta: ${origen} → ${destino} | Placa: ${placaSnapshot} | Anticipos: $${fmtCOP(tot.totalAnticipos)} | Gastos: $${fmtCOP(tot.totalGastos)}. ¿Confirmas que la información es correcta?`,
+        idExistente ? `Verificar Viaje N° ${numero}` : `Este es su Viaje N° ${numero}`,
+        `Este es su Viaje N° ${numero}. Ruta: ${origen} → ${destino} | Placa: ${placaSnapshot} | Anticipos: $${fmtCOP(tot.totalAnticipos)} | Gastos: $${fmtCOP(tot.totalGastos)}. ¿Confirmas que la información es correcta?`,
         () => {
           if (idExistente) {
             const idx = state.viajes.findIndex(v => v.id === idExistente);
@@ -2438,7 +2451,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 mb-1">Vincular a conductor (opcional)</label>
-            <select id="usrConductorId" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50">
+            <select id="usrConductorId" onchange="onVincularConductorUsuario()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-slate-50">
               <option value="">-- Ninguno --</option>
               ${state.conductores.map(c => `<option value="${c.id}">${c.nombre} (${c.placa})</option>`).join('')}
             </select>
@@ -2470,17 +2483,50 @@
       }
 
       if (tabCatalogoActual === 'conductores') {
+        const cfg = state.configNomina || { salarioBase: 1750905, saludPct: 4, pensionPct: 4 };
         formCont.innerHTML = `
+          <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2 mb-2">
+            <p class="text-[11px] font-extrabold uppercase text-blue-900">Parámetros globales (aplican a todos)</p>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-blue-800">Salud %</label>
+                <input type="number" id="global-salud-pct" step="0.1" min="0" max="100" value="${cfg.saludPct ?? 4}" class="w-full rounded-lg border border-blue-200 px-2.5 py-1.5 text-xs font-bold bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-blue-800">Pensión %</label>
+                <input type="number" id="global-pension-pct" step="0.1" min="0" max="100" value="${cfg.pensionPct ?? 4}" class="w-full rounded-lg border border-blue-200 px-2.5 py-1.5 text-xs font-bold bg-white" />
+              </div>
+              <div class="flex items-end">
+                <button type="button" onclick="guardarSaludPensionGlobal()" class="w-full bg-blue-900 hover:bg-blue-800 text-white text-[11px] font-bold rounded-lg py-1.5 px-2">Guardar %</button>
+              </div>
+            </div>
+          </div>
+          <p class="text-xs font-bold text-slate-700">${editingConductorIdx !== null ? 'Editar conductor' : 'Agregar conductor'}</p>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input type="text" id="cat-c-nombre" placeholder="Nombre conductor" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input type="text" id="cat-c-cedula" placeholder="Cédula" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
             <input type="text" id="cat-c-placa" placeholder="Placa (Ej: SON534)" class="rounded-xl border border-slate-300 px-3 py-2 text-xs uppercase font-semibold" />
-            <button type="button" onclick="agregarConductor()" class="bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2 px-3">+ Agregar</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="number" id="cat-c-comision" step="0.1" min="0" max="100" placeholder="% Comisión" class="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" />
+            <input type="text" id="cat-c-salario" inputmode="numeric" oninput="formatearInputMoneda(this)" placeholder="Salario $" class="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" />
+            <input type="number" id="cat-c-dias" min="0" max="31" step="1" placeholder="Días lab." class="rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" />
+          </div>
+          <div class="flex gap-2">
+            ${editingConductorIdx !== null ? `<button type="button" onclick="cancelarEdicionConductor()" class="px-3 py-2.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">Cancelar</button>` : ''}
+            <button type="button" onclick="agregarConductor()" class="flex-1 bg-slate-900 text-amber-400 text-xs font-bold rounded-xl py-2.5 px-3">${editingConductorIdx !== null ? 'Guardar cambios' : '+ Agregar conductor'}</button>
           </div>`;
         listaCont.innerHTML = state.conductores.map((c, idx) => `
           <div class="bg-white rounded-xl p-3 border border-slate-200 flex justify-between items-center text-xs gap-2">
             <div class="min-w-0">
               <p class="font-bold text-slate-800 truncate">${c.nombre}</p>
-              <span class="inline-block mt-0.5 px-2 py-0.5 rounded bg-slate-100 font-extrabold text-slate-700 text-[11px]">${c.placa}</span>
+              <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px]">
+                ${c.cedula ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">CC: ${c.cedula}</span>` : ''}
+                <span class="px-2 py-0.5 rounded bg-slate-100 font-extrabold text-slate-700">${c.placa}</span>
+                <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 font-bold">Com: ${c.comisionPct ?? 8}%</span>
+                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">Sal: $${fmtCOP(c.salario || 0)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold">Días: ${c.diasTrabajados ?? 15}</span>
+              </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" onclick="editarConductor(${idx})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"><i class="fa-solid fa-pen"></i></button>
@@ -2529,12 +2575,32 @@
     function editarConductor(idx) {
       const c = state.conductores[idx];
       if (!c) return;
-      document.getElementById('cat-c-nombre').value = c.nombre;
-      document.getElementById('cat-c-placa').value = c.placa;
-      state.conductores.splice(idx, 1);
-      saveState();
+      editingConductorIdx = idx;
       renderCatalogos();
-      showToast('Edita los datos y presiona "+ Agregar" para guardar.', 'warning');
+      document.getElementById('cat-c-nombre').value = c.nombre || '';
+      const inpCed = document.getElementById('cat-c-cedula');
+      if (inpCed) inpCed.value = c.cedula || '';
+      document.getElementById('cat-c-placa').value = c.placa || '';
+      const inpCom = document.getElementById('cat-c-comision');
+      const inpSal = document.getElementById('cat-c-salario');
+      const inpDias = document.getElementById('cat-c-dias');
+      if (inpCom) inpCom.value = c.comisionPct ?? 8;
+      if (inpSal) inpSal.value = c.salario ? '$' + fmtCOP(c.salario) : '';
+      if (inpDias) inpDias.value = c.diasTrabajados ?? 15;
+      document.getElementById('cat-c-nombre').focus();
+    }
+
+    function cancelarEdicionConductor() {
+      editingConductorIdx = null;
+      renderCatalogos();
+    }
+
+    function guardarSaludPensionGlobal() {
+      const saludPct = parseFloat(document.getElementById('global-salud-pct').value) || 0;
+      const pensionPct = parseFloat(document.getElementById('global-pension-pct').value) || 0;
+      state.configNomina = Object.assign({}, state.configNomina || {}, { saludPct, pensionPct });
+      saveState();
+      showToast(`Salud (${saludPct}%) y Pensión (${pensionPct}%) guardados para todos.`);
     }
 
     function eliminarConductor(idx) {
@@ -2631,9 +2697,27 @@
 
     function agregarConductor() {
       const nombre = document.getElementById('cat-c-nombre').value.trim();
+      const cedula = (document.getElementById('cat-c-cedula')?.value || '').trim();
       const placa = document.getElementById('cat-c-placa').value.trim().toUpperCase();
+      const comisionPct = parseFloat(document.getElementById('cat-c-comision')?.value) || 0;
+      const salario = parseCOP(document.getElementById('cat-c-salario')?.value);
+      const diasTrabajados = parseInt(document.getElementById('cat-c-dias')?.value, 10) || 15;
       if (!nombre || !placa) return;
-      state.conductores.push({ id: 'c-' + Date.now(), nombre, placa });
+      if (editingConductorIdx !== null && state.conductores[editingConductorIdx]) {
+        const actual = state.conductores[editingConductorIdx];
+        actual.nombre = nombre;
+        actual.cedula = cedula;
+        actual.placa = placa;
+        actual.comisionPct = comisionPct;
+        actual.salario = salario;
+        actual.diasTrabajados = diasTrabajados;
+        editingConductorIdx = null;
+        saveState();
+        renderCatalogos();
+        showToast('Conductor actualizado.');
+        return;
+      }
+      state.conductores.push({ id: 'c-' + Date.now(), nombre, cedula, placa, comisionPct, salario, diasTrabajados });
       saveState();
       renderCatalogos();
       showToast('Conductor agregado.');
@@ -2848,6 +2932,364 @@
     }
 
     // INICIALIZACIÓN
+    function poblarSelectsBase() {
+      const dlCiudades = document.getElementById('ciudades-colombia');
+      if (dlCiudades) {
+        dlCiudades.innerHTML = CIUDADES_COLOMBIA.map(c => `<option value="${c}"></option>`).join('');
+      }
+      const dlTerceros = document.getElementById('terceros-list');
+      if (dlTerceros) {
+        dlTerceros.innerHTML = (state.terceros || []).map(t => `<option value="${t.nit} - ${t.nombre}"></option>`).join('');
+      }
+      const selCond = document.getElementById('f-conductor');
+      if (selCond) {
+        selCond.innerHTML = (state.conductores || []).map(c => `<option value="${c.id}">${c.nombre} (${c.placa})</option>`).join('');
+      }
+    }
+
+    function onConductorChange() {
+      const condId = document.getElementById('f-conductor').value;
+      const cond = (state.conductores || []).find(c => c.id === condId);
+      if (cond) {
+        document.getElementById('f-placa').value = cond.placa || '';
+      }
+    }
+
+    function buscarCiudadEnForm(campo) {
+      const input = document.getElementById(`f-${campo}`);
+      const box = document.getElementById(`${campo}-results`);
+      if (!input || !box) return;
+      const q = input.value.trim().toLowerCase();
+      const matches = CIUDADES_COLOMBIA.filter(c => c.toLowerCase().includes(q)).slice(0, 8);
+      if (matches.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.innerHTML = matches.map(c => `
+        <button type="button" onmousedown="document.getElementById('f-${campo}').value='${c.replace(/'/g, "\\'")}'; document.getElementById('${campo}-results').classList.add('hidden');" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 border-b border-slate-100 last:border-0">${c}</button>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function buscarEmpresaEnForm() {
+      const input = document.getElementById('f-empresa-search');
+      const box = document.getElementById('empresa-results');
+      const notFound = document.getElementById('empresa-not-found');
+      if (!input || !box) return;
+      const q = input.value.trim().toLowerCase();
+      if (!q) {
+        box.classList.add('hidden');
+        notFound.classList.add('hidden');
+        return;
+      }
+      const matches = (state.empresas || []).filter(e =>
+        String(e.nombre || '').toLowerCase().includes(q) || String(e.nit || '').toLowerCase().includes(q)
+      ).slice(0, 8);
+      if (matches.length === 0) {
+        box.classList.add('hidden');
+        notFound.classList.remove('hidden');
+        const btnReg = notFound.querySelector('button');
+        if (btnReg) btnReg.classList.toggle('hidden', currentUser?.rol !== 'ADMIN');
+        return;
+      }
+      notFound.classList.add('hidden');
+      box.innerHTML = matches.map(e => `
+        <button type="button" onmousedown="seleccionarEmpresa('${String(e.nit).replace(/'/g, "\\'")}', '${String(e.nombre).replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 border-b border-slate-100 last:border-0">
+          <span class="font-bold text-slate-900">${e.nombre}</span> <span class="text-slate-400">(${e.nit})</span>
+        </button>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function seleccionarEmpresa(nit, nombre) {
+      document.getElementById('f-empresa-nit').value = nit;
+      document.getElementById('f-empresa-nombre').value = nombre;
+      document.getElementById('f-empresa-search').value = '';
+      document.getElementById('empresa-results').classList.add('hidden');
+      document.getElementById('empresa-not-found').classList.add('hidden');
+      document.getElementById('empresa-selected-text').textContent = `${nombre} (${nit})`;
+      document.getElementById('empresa-selected-badge').classList.remove('hidden');
+    }
+
+    function limpiarEmpresaSeleccionada() {
+      document.getElementById('f-empresa-nit').value = '';
+      document.getElementById('f-empresa-nombre').value = '';
+      document.getElementById('empresa-selected-badge').classList.add('hidden');
+    }
+
+    function abrirModalNuevaEmpresa() {
+      if (currentUser?.rol !== 'ADMIN') {
+        showToast('Solo el administrador puede registrar nuevas empresas o terceros.', 'warning');
+        return;
+      }
+      document.getElementById('me-nit').value = '';
+      document.getElementById('me-nombre').value = document.getElementById('f-empresa-search').value.trim();
+      document.getElementById('modal-empresa').classList.remove('hidden');
+    }
+
+    function cerrarModalEmpresa() {
+      document.getElementById('modal-empresa').classList.add('hidden');
+    }
+
+    function guardarEmpresaDesdeModal() {
+      const nit = document.getElementById('me-nit').value.trim();
+      const nombre = document.getElementById('me-nombre').value.trim();
+      if (!nit || !nombre) {
+        showToast('Completa NIT y razón social.', 'warning');
+        return;
+      }
+      if (!state.empresas.some(e => e.nit === nit)) {
+        state.empresas.push({ nit, nombre });
+        saveState();
+      }
+      seleccionarEmpresa(nit, nombre);
+      cerrarModalEmpresa();
+      showToast('Empresa registrada.');
+    }
+
+    function agregarFilaRemision(val = '') {
+      const cont = document.getElementById('remisiones-container');
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-2';
+      div.innerHTML = `
+        <input type="text" value="${val}" placeholder="N° Remisión o folio" class="f-remision-input flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+        <button type="button" onclick="this.parentElement.remove()" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+      `;
+      cont.appendChild(div);
+    }
+
+    function agregarFilaAnticipo(fecha = '', val = '') {
+      const cont = document.getElementById('anticipos-container');
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-2';
+      div.innerHTML = `
+        <input type="date" value="${fecha || new Date().toISOString().slice(0,10)}" class="f-anticipo-fecha w-36 rounded-xl border border-slate-300 px-2 py-2 text-xs bg-white" />
+        <input type="text" inputmode="numeric" value="${val ? '$' + fmtCOP(val) : ''}" oninput="formatearInputMoneda(this); recalcularResumenForm();" placeholder="$0" class="f-anticipo-valor flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
+        <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+      `;
+      cont.appendChild(div);
+    }
+
+    function agregarFilaCombustible(gal = '', val = '', foto = '') {
+      const cont = document.getElementById('combustible-container');
+      const div = document.createElement('div');
+      div.className = 'f-comb-row flex items-center gap-2';
+      div.dataset.foto = foto || '';
+      div.innerHTML = `
+        <input type="number" step="0.01" value="${gal}" placeholder="Gal." class="f-comb-gal w-20 rounded-xl border border-slate-300 px-2.5 py-2 text-xs" />
+        <input type="text" inputmode="numeric" value="${val ? '$' + fmtCOP(val) : ''}" oninput="formatearInputMoneda(this); recalcularResumenForm();" placeholder="$0" class="f-comb-val flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold" />
+        <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="text-red-500 px-2 py-1 text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+      `;
+      cont.appendChild(div);
+    }
+
+    function setTipoFactura(conFac) {
+      formConFactura = conFac;
+      const bCon = document.getElementById('btn-tipo-con');
+      const bSin = document.getElementById('btn-tipo-sin');
+      const fInput = document.getElementById('g-factura');
+      if (conFac) {
+        bCon.className = 'px-2.5 py-1 rounded-md bg-white text-blue-900 shadow-sm';
+        bSin.className = 'px-2.5 py-1 rounded-md text-slate-600';
+        fInput.placeholder = 'N° Factura *';
+        fInput.disabled = false;
+      } else {
+        bSin.className = 'px-2.5 py-1 rounded-md bg-white text-amber-800 shadow-sm';
+        bCon.className = 'px-2.5 py-1 rounded-md text-slate-600';
+        fInput.value = '0';
+        fInput.placeholder = 'Sin factura';
+        fInput.disabled = true;
+      }
+    }
+
+    function onConceptoGastoChange() {
+      const c = document.getElementById('g-concepto').value;
+      const d = document.getElementById('g-descripcion');
+      if (!d.value.trim()) d.placeholder = c === 'Peaje' ? 'Ej: Peaje ruta...' : 'Descripción del gasto *';
+    }
+
+    function recalcularTotalGasto() {
+      const sub = parseCOP(document.getElementById('g-subtotal').value);
+      const iva = parseCOP(document.getElementById('g-iva').value);
+      const tot = sub + iva;
+      document.getElementById('g-total').value = tot > 0 ? '$' + fmtCOP(tot) : '';
+    }
+
+    function previewFotoGasto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        formFotoBase64 = e.target.result;
+        const img = document.getElementById('g-foto-preview');
+        img.src = formFotoBase64;
+        img.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function agregarGastoALista() {
+      const concepto = document.getElementById('g-concepto').value;
+      const numFactura = formConFactura ? document.getElementById('g-factura').value.trim() : '0';
+      const terceroRaw = document.getElementById('g-tercero').value.trim();
+      const descripcion = document.getElementById('g-descripcion').value.trim() || concepto;
+      const subtotal = parseCOP(document.getElementById('g-subtotal').value);
+      const iva = parseCOP(document.getElementById('g-iva').value);
+      const total = parseCOP(document.getElementById('g-total').value) || (subtotal + iva);
+
+      if (total <= 0) {
+        showToast('Ingresa el valor total del gasto.', 'warning');
+        return;
+      }
+
+      const [tNit, ...tNomParts] = terceroRaw.split(' - ');
+      formGastosTemp.push({
+        id: 'g-' + Date.now(),
+        conFactura: formConFactura,
+        numFactura: numFactura || '0',
+        concepto,
+        cantidadPeajes: concepto === 'Peaje' ? 1 : 0,
+        descripcion,
+        terceroNit: tNit || '222222222',
+        terceroNombre: tNomParts.join(' - ') || (terceroRaw || 'Cuantías Menores'),
+        subtotal: subtotal || total,
+        iva,
+        total,
+        foto: formFotoBase64 || ''
+      });
+
+      document.getElementById('g-factura').value = formConFactura ? '' : '0';
+      document.getElementById('g-tercero').value = '';
+      document.getElementById('g-descripcion').value = '';
+      document.getElementById('g-subtotal').value = '';
+      document.getElementById('g-iva').value = '$0';
+      document.getElementById('g-total').value = '';
+      formFotoBase64 = '';
+      document.getElementById('g-foto-preview').classList.add('hidden');
+      renderGastosAgregados();
+      recalcularResumenForm();
+    }
+
+    function renderGastosAgregados() {
+      const list = document.getElementById('gastos-agregados-list');
+      if (!list) return;
+      const tot = formGastosTemp.reduce((a, g) => a + (Number(g.total) || 0), 0);
+      const badge = document.getElementById('form-total-gastos-badge');
+      if (badge) badge.textContent = `$ ${fmtCOP(tot)}`;
+
+      list.innerHTML = formGastosTemp.map((g, idx) => `
+        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <p class="font-bold text-slate-800 truncate">${g.concepto} • ${g.descripcion}</p>
+            <p class="text-[10px] text-slate-500">${g.conFactura ? 'Fac: ' + g.numFactura : 'Sin factura'}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-extrabold text-amber-700">$${fmtCOP(g.total)}</span>
+            <button type="button" onclick="formGastosTemp.splice(${idx},1); renderGastosAgregados(); recalcularResumenForm();" class="text-red-500 font-bold"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function abrirFormularioNuevo() {
+      poblarSelectsBase();
+      document.getElementById('form-title').textContent = 'Registrar Viaje';
+      document.getElementById('f-id').value = '';
+      document.getElementById('f-numero').value = '';
+      document.getElementById('f-fecha').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('f-origen').value = '';
+      document.getElementById('f-destino').value = '';
+      limpiarEmpresaSeleccionada();
+      document.getElementById('f-empresa-search').value = '';
+      const valInput = document.getElementById('f-valor-viaje');
+      valInput.value = '';
+      valInput.readOnly = false;
+      valInput.classList.remove('bg-slate-100', 'cursor-not-allowed');
+      document.getElementById('f-toneladas').value = '';
+
+      const selCond = document.getElementById('f-conductor');
+      if (currentUser && currentUser.rol === 'CONDUCTOR' && currentUser.conductorId) {
+        selCond.value = currentUser.conductorId;
+        selCond.disabled = true;
+      } else {
+        selCond.disabled = false;
+        if (adminSelectedConductorId) selCond.value = adminSelectedConductorId;
+      }
+      onConductorChange();
+
+      document.getElementById('remisiones-container').innerHTML = '';
+      document.getElementById('anticipos-container').innerHTML = '';
+      document.getElementById('combustible-container').innerHTML = '';
+      formGastosTemp = [];
+      agregarFilaRemision('');
+      agregarFilaAnticipo(new Date().toISOString().slice(0, 10), '');
+      agregarFilaCombustible('', '', '');
+      renderGastosAgregados();
+      recalcularResumenForm();
+      irAVista('form');
+    }
+
+    function openFormViaje(id) {
+      const v = (state.viajes || []).find(x => x.id === id);
+      if (!v) return;
+      poblarSelectsBase();
+      document.getElementById('form-title').textContent = `Editar Viaje ${v.numero}`;
+      document.getElementById('f-id').value = v.id;
+      document.getElementById('f-numero').value = v.numero || '';
+      document.getElementById('f-fecha').value = v.fecha || '';
+      document.getElementById('f-conductor').value = v.conductorId || '';
+      document.getElementById('f-conductor').disabled = (currentUser && currentUser.rol === 'CONDUCTOR');
+      document.getElementById('f-placa').value = v.placaSnapshot || '';
+      document.getElementById('f-origen').value = v.origen || '';
+      document.getElementById('f-destino').value = v.destino || '';
+      if (v.empresaNombre) {
+        seleccionarEmpresa(v.empresaNit || '', v.empresaNombre);
+      } else {
+        limpiarEmpresaSeleccionada();
+      }
+      const valInput = document.getElementById('f-valor-viaje');
+      valInput.value = v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '';
+      const bloquearValor = Boolean(v.pagado && currentUser && currentUser.rol === 'CONDUCTOR');
+      valInput.readOnly = bloquearValor;
+      valInput.classList.toggle('bg-slate-100', bloquearValor);
+      valInput.classList.toggle('cursor-not-allowed', bloquearValor);
+      document.getElementById('f-toneladas').value = v.toneladas || '';
+
+      document.getElementById('remisiones-container').innerHTML = '';
+      (v.remisiones && v.remisiones.length ? v.remisiones : ['']).forEach(r => agregarFilaRemision(r));
+
+      document.getElementById('anticipos-container').innerHTML = '';
+      (v.anticipos && v.anticipos.length ? v.anticipos : [{ fecha: v.fecha, valor: '' }]).forEach(a => agregarFilaAnticipo(a.fecha, a.valor));
+
+      document.getElementById('combustible-container').innerHTML = '';
+      (v.combustible && v.combustible.length ? v.combustible : [{ galones: '', valor: '' }]).forEach(c => agregarFilaCombustible(c.galones, c.valor, c.foto || ''));
+
+      formGastosTemp = JSON.parse(JSON.stringify(v.gastos || []));
+      renderGastosAgregados();
+      recalcularResumenForm();
+      irAVista('form');
+    }
+
+    function eliminarViaje(id) {
+      openConfirm('Eliminar viaje', '¿Seguro que deseas eliminar este viaje de forma permanente?', () => {
+        state.viajes = (state.viajes || []).filter(v => v.id !== id);
+        saveState();
+        renderInicio();
+        showToast('Viaje eliminado.');
+      });
+    }
+
+    function onVincularConductorUsuario() {
+      const sel = document.getElementById('usrConductorId');
+      if (!sel || !sel.value) return;
+      const cond = (state.conductores || []).find(c => c.id === sel.value);
+      if (!cond) return;
+      document.getElementById('usrNombre').value = cond.nombre || '';
+      const base = String(cond.nombre || 'user').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').slice(0, 7) || 'user';
+      const num = Math.floor(100 + Math.random() * 900);
+      document.getElementById('usrLogin').value = `${base}${num}`;
+    }
+
     window.onload = function () {
       const savedUserId = localStorage.getItem(SESSION_KEY);
       if (savedUserId) {
