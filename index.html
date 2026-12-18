@@ -609,6 +609,29 @@
     </div>
   </div>
 
+  <!-- MODAL PAGAR VALOR DEL VIAJE (ADMIN) -->
+  <div id="modal-pagar-viaje" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-dollar-sign"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Pagar valor del viaje</h3>
+          <p id="mpv-info" class="text-xs text-slate-600 mt-0.5"></p>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Valor del viaje *</label>
+        <input type="text" id="mpv-valor" inputmode="numeric" oninput="formatearInputMoneda(this)" placeholder="$0" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-extrabold text-emerald-800 bg-slate-50 focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="cerrarModalPagarViaje()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancelar</button>
+        <button type="button" onclick="confirmarPagoViaje()" class="px-5 py-2.5 rounded-xl text-xs font-extrabold text-white bg-emerald-600 hover:bg-emerald-700">Pagar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL RESUMEN DE CORTE LIQUIDADO -->
   <div id="modal-corte-resumen" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4">
@@ -794,6 +817,7 @@
     let confirmCallback = null;
     let tabCatalogoActual = 'conductores';
     let adminSelectedConductorId = null;
+    let viajeAPagarId = null;
     let corteSeleccionadoKey = null;
     let corteEnDetalleKey = null;
     const MESES_ES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -1194,9 +1218,10 @@
             <div class="bg-white rounded-2xl p-4 border ${v.liquidado ? 'border-emerald-200' : 'border-slate-200'} shadow-sm space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-center flex-wrap gap-1.5">
                     <h3 class="text-sm font-extrabold text-slate-900">Viaje ${v.numero}</h3>
                     ${v.liquidado ? '<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">LIQUIDADO</span>' : '<span class="text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">PENDIENTE</span>'}
+                    ${v.pagado ? '<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">PAGO</span>' : ''}
                   </div>
                   <p class="text-[11px] text-slate-500 mt-0.5">${fmtFechaCorta(v.fecha)} • ${v.origen} → ${v.destino}</p>
                 </div>
@@ -1205,14 +1230,17 @@
                   <p class="text-sm font-extrabold text-amber-600">$ ${fmtCOP(t.totalGastos)}</p>
                 </div>
               </div>
-              <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
-                <button onclick="verViaje('${v.id}')" class="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+              <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
+                <button onclick="verViaje('${v.id}')" class="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center justify-center gap-1">
                   <i class="fa-solid fa-eye"></i> Ver viaje
                 </button>
-                <button onclick="openFormViaje('${v.id}')" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold flex items-center gap-1">
+                <button onclick="abrirModalPagarViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[11px] font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-dollar-sign"></i> Valor
+                </button>
+                <button onclick="openFormViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold flex items-center gap-1">
                   <i class="fa-solid fa-pen"></i> Editar
                 </button>
-                <button onclick="eliminarViaje('${v.id}')" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">
+                <button onclick="eliminarViaje('${v.id}')" class="px-2.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold">
                   <i class="fa-solid fa-trash"></i>
                 </button>
               </div>
@@ -1249,9 +1277,10 @@
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center flex-wrap gap-1.5">
                   <h3 class="text-sm font-extrabold text-slate-900">Viaje ${v.numero}</h3>
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${v.placaSnapshot}</span>
+                  ${v.pagado ? '<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">PAGO</span>' : ''}
                 </div>
                 <p class="text-xs text-slate-500 mt-0.5">${fmtFechaCorta(v.fecha)} • ${v.conductorNombre}</p>
                 <p class="text-xs font-semibold text-slate-700 mt-1">${v.origen} → ${v.destino}</p>
@@ -1335,9 +1364,10 @@
               <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm space-y-2.5">
                 <div class="flex items-start justify-between gap-2">
                   <div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center flex-wrap gap-1.5">
                       <h3 class="text-sm font-extrabold text-slate-900">Viaje ${v.numero}</h3>
                       <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">LIQUIDADO</span>
+                      ${v.pagado ? '<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">PAGO</span>' : ''}
                     </div>
                     <p class="text-xs text-slate-500 mt-0.5">${fmtFechaCorta(v.fecha)} • ${v.origen} → ${v.destino}</p>
                     ${v.fechaLiquidacion ? `<p class="text-[10px] text-emerald-700 font-semibold mt-0.5">Liquidado hasta: ${fmtFechaCorta(v.fechaLiquidacion)}</p>` : ''}
@@ -1424,6 +1454,40 @@
       cerrarModalCorte();
       corteEnDetalleKey = corteSeleccionadoKey;
       renderLiquidadosConductor();
+    }
+
+    function abrirModalPagarViaje(viajeId) {
+      const v = (state.viajes || []).find(x => x.id === viajeId);
+      if (!v) return;
+      viajeAPagarId = viajeId;
+      document.getElementById('mpv-info').textContent = `Viaje ${v.numero} • ${v.origen} → ${v.destino}`;
+      const inp = document.getElementById('mpv-valor');
+      inp.value = v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '';
+      document.getElementById('modal-pagar-viaje').classList.remove('hidden');
+      setTimeout(() => inp.focus(), 100);
+    }
+
+    function cerrarModalPagarViaje() {
+      document.getElementById('modal-pagar-viaje').classList.add('hidden');
+      viajeAPagarId = null;
+    }
+
+    function confirmarPagoViaje() {
+      if (!viajeAPagarId) return;
+      const v = (state.viajes || []).find(x => x.id === viajeAPagarId);
+      if (!v) return;
+      const val = parseCOP(document.getElementById('mpv-valor').value);
+      if (val <= 0) {
+        showToast('Ingresa un valor mayor a $0.', 'warning');
+        return;
+      }
+      v.valorViaje = val;
+      v.pagado = true;
+      v.fechaPago = new Date().toISOString().slice(0, 10);
+      cerrarModalPagarViaje();
+      saveState();
+      renderInicio();
+      showToast(`Viaje ${v.numero} marcado como PAGO ($${fmtCOP(val)}).`);
     }
 
     function eliminarViaje(id) {
@@ -1542,6 +1606,11 @@
         document.getElementById('f-destino').value = v.destino || '';
         if (v.empresaNombre) seleccionarEmpresa(v.empresaNit || '', v.empresaNombre);
         document.getElementById('f-valor-viaje').value = v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '';
+        const inpValViaje = document.getElementById('f-valor-viaje');
+        const bloquearValor = Boolean(v.pagado && currentUser && currentUser.rol !== 'ADMIN');
+        inpValViaje.readOnly = bloquearValor;
+        inpValViaje.classList.toggle('bg-slate-100', bloquearValor);
+        inpValViaje.classList.toggle('text-slate-500', bloquearValor);
         document.getElementById('f-toneladas').value = v.toneladas || '';
         (v.remisiones || []).forEach(r => agregarFilaRemision(r));
         (v.anticipos || []).forEach(a => agregarFilaAnticipo(a.fecha, a.valor));
@@ -1549,6 +1618,9 @@
         formGastosTemp = JSON.parse(JSON.stringify(v.gastos || []));
       } else {
         if (title) title.textContent = 'Registrar Viaje';
+        const inpValViaje = document.getElementById('f-valor-viaje');
+        inpValViaje.readOnly = false;
+        inpValViaje.classList.remove('bg-slate-100', 'text-slate-500');
         document.getElementById('f-id').value = '';
         document.getElementById('f-fecha').value = new Date().toISOString().slice(0, 10);
         document.getElementById('f-numero').value = String((state.viajes || []).length + 1);
@@ -1651,7 +1723,7 @@
       const valFmt = valor ? '$' + fmtCOP(valor) : '';
       div.innerHTML = `
         <input type="date" class="f-anticipo-fecha col-span-5 min-w-0 max-w-full box-border appearance-none rounded-xl border border-slate-300 px-2 py-2 text-xs bg-white" value="${fecha}" />
-        <input type="text" inputmode="numeric" oninput="formatearInputMoneda(this); recalcularResumenForm();" class="f-anticipo-valor col-span-6 min-w-0 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold" placeholder="$0" value="${valFmt}" />
+        <input type="text" inputmode="numeric" oninput="formatearInputMoneda(this); recalcularResumenForm();" class="f-anticipo-valor col-span-6 rounded-xl border border-slate-300 px-2.5 py-2 text-xs font-semibold bg-white" placeholder="$0" value="${valFmt}" />
         <button type="button" onclick="this.parentElement.remove(); recalcularResumenForm();" class="col-span-1 text-red-500 hover:bg-red-50 p-1.5 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
       `;
       document.getElementById('anticipos-container').appendChild(div);
@@ -1660,11 +1732,11 @@
     function previewFotoCombustible(input) {
       const file = input.files[0];
       if (!file) return;
+      const row = input.closest('.f-comb-row');
+      const img = row.querySelector('.f-comb-preview');
       const reader = new FileReader();
       reader.onload = e => {
-        const row = input.closest('.f-comb-row');
         row.dataset.foto = e.target.result;
-        const img = row.querySelector('.f-comb-preview');
         img.src = e.target.result;
         img.classList.remove('hidden');
       };
