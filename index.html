@@ -936,6 +936,12 @@
           navBtn.className = v === view
             ? 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-amber-600 font-bold transition'
             : 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition';
+          if (v === 'catalogos' && currentUser?.rol !== 'ADMIN') {
+            navBtn.classList.add('hidden');
+          }
+          if (v === 'form' && !tienePermiso('crear_viajes')) {
+            navBtn.classList.add('hidden');
+          }
         }
       });
 
