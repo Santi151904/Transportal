@@ -779,6 +779,368 @@
     let confirmCallback = null;
     let tabCatalogoActual = 'conductores';
 
+    function fmtCOP(num) {
+      const n = Math.round(Number(num) || 0);
+      return n.toLocaleString('es-CO');
+    }
+
+    function parseCOP(str) {
+      if (typeof str === 'number') return str;
+      const clean = String(str || '').replace(/[^\d-]/g, '');
+      return Number(clean) || 0;
+    }
+
+    function formatearInputMoneda(input) {
+      if (!input) return;
+      const val = parseCOP(input.value);
+      input.value = val > 0 ? '$' + fmtCOP(val) : '';
+    }
+
+    function fmtFechaCorta(fechaStr) {
+      if (!fechaStr) return '';
+      const parts = String(fechaStr).split('-');
+      if (parts.length !== 3) return fechaStr;
+      return `${parts[2]}-${parts[1]}-${parts[0].slice(2)}`;
+    }
+
+    function showToast(msg, type = 'ok') {
+      const cont = document.getElementById('toast-container');
+      if (!cont) return;
+      const el = document.createElement('div');
+      const styles = type === 'error'
+        ? 'bg-red-600 text-white'
+        : type === 'warning'
+          ? 'bg-amber-500 text-slate-950'
+          : 'bg-slate-900 text-white';
+      el.className = `${styles} text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg text-center pointer-events-auto`;
+      el.textContent = msg;
+      cont.appendChild(el);
+      setTimeout(() => {
+        el.remove();
+      }, 3200);
+    }
+
+    function openConfirm(title, msg, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      confirmCallback = onOk;
+      const btn = document.getElementById('confirm-ok-btn');
+      btn.textContent = 'Sí, eliminar';
+      btn.className = 'px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700';
+      btn.onclick = () => {
+        const cb = confirmCallback;
+        cerrarModalConfirm();
+        if (typeof cb === 'function') cb();
+      };
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function cerrarModalConfirm() {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    function tienePermiso(permKey) {
+      if (!currentUser) return false;
+      if (currentUser.rol === 'ADMIN') return true;
+      return Boolean(currentUser.permisos && currentUser.permisos[permKey]);
+    }
+
+    function obtenerViajesVisibles() {
+      const todos = state.viajes || [];
+      if (!currentUser) return [];
+      if (currentUser.rol === 'ADMIN' || tienePermiso('ver_todos_los_viajes')) {
+        return todos;
+      }
+      if (currentUser.conductorId) {
+        return todos.filter(v => v.conductorId === currentUser.conductorId);
+      }
+      return todos;
+    }
+
+    function calcularTotalesViaje(v) {
+      const totalAnticipos = (v.anticipos || []).reduce((a, x) => a + (Number(x.valor) || 0), 0);
+      const totalCombustible = (v.combustible || []).reduce((a, x) => a + (Number(x.valor) || 0), 0);
+      const peajes = (v.gastos || []).filter(g => g.concepto === 'Peaje');
+      const cantPeajes = peajes.reduce((a, g) => a + (Number(g.cantidadPeajes) || 1), 0);
+      const totalPeajes = peajes.reduce((a, g) => a + (Number(g.total) || 0), 0);
+      const totalOtros = (v.gastos || [])
+        .filter(g => g.concepto !== 'Peaje')
+        .reduce((a, g) => a + (Number(g.total) || 0), 0);
+      const totalGastos = totalCombustible + totalPeajes + totalOtros;
+      const saldoNeto = totalAnticipos - totalGastos;
+      return { totalAnticipos, totalCombustible, cantPeajes, totalPeajes, totalOtros, totalGastos, saldoNeto };
+    }
+
+    function iniciarSesion(event) {
+      event.preventDefault();
+      const usr = document.getElementById('loginUsuario').value.trim().toLowerCase();
+      const pwd = document.getElementById('loginPassword').value.trim();
+      const errEl = document.getElementById('loginError');
+
+      const found = (state.usuarios || []).find(
+        u => u.usuario.toLowerCase() === usr && String(u.password) === pwd
+      );
+
+      if (!found) {
+        errEl.textContent = 'Usuario o contraseña incorrectos.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      currentUser = found;
+      localStorage.setItem(SESSION_KEY, found.id);
+      aplicarSesionUI();
+    }
+
+    function cerrarSesion() {
+      currentUser = null;
+      localStorage.removeItem(SESSION_KEY);
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('view-login').classList.remove('hidden');
+      document.getElementById('loginPassword').value = '';
+    }
+
+    function aplicarSesionUI() {
+      if (!currentUser) return;
+      document.getElementById('view-login').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('headerUsuarioInfo').textContent = `${currentUser.nombre} • ${currentUser.rol}`;
+
+      const puedeCatalogos = currentUser.rol === 'ADMIN' || tienePermiso('ver_catalogos');
+      const navCat = document.getElementById('nav-catalogos');
+      if (navCat) navCat.classList.toggle('hidden', !puedeCatalogos);
+
+      const navForm = document.getElementById('nav-form');
+      if (navForm) navForm.classList.toggle('hidden', !tienePermiso('crear_viajes'));
+
+      const btnCta = document.getElementById('btnCtaRegistrar');
+      if (btnCta) btnCta.classList.toggle('hidden', !tienePermiso('crear_viajes'));
+
+      poblarSelectsBase();
+      irAVista('inicio');
+    }
+
+    function irAVista(view) {
+      if (view === 'catalogos' && currentUser?.rol !== 'ADMIN' && !tienePermiso('ver_catalogos')) {
+        showToast('Acceso solo para administrador.', 'warning');
+        view = 'inicio';
+      }
+
+      ['inicio', 'form', 'ver', 'catalogos', 'exportar'].forEach(v => {
+        const el = document.getElementById('view-' + v);
+        if (el) el.classList.toggle('hidden', v !== view);
+        const navBtn = document.getElementById('nav-' + v);
+        if (navBtn) {
+          navBtn.className = v === view
+            ? 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-amber-600 font-bold transition'
+            : 'flex-1 flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-medium transition';
+        }
+      });
+
+      if (view === 'inicio') renderInicio();
+      if (view === 'catalogos') renderCatalogos();
+      if (view === 'exportar') renderExportar();
+    }
+
+    function renderInicio() {
+      const lista = document.getElementById('listaViajes');
+      if (!lista) return;
+      const visibles = obtenerViajesVisibles();
+
+      const totalGastosPeriodo = visibles.reduce((acc, v) => acc + calcularTotalesViaje(v).totalGastos, 0);
+      document.getElementById('statViajesCount').textContent = visibles.length;
+      document.getElementById('statTotalGastos').textContent = `$ ${fmtCOP(totalGastosPeriodo)}`;
+
+      if (visibles.length === 0) {
+        lista.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-2">
+            <i class="fa-solid fa-truck text-3xl text-slate-300"></i>
+            <p class="text-sm font-bold text-slate-700">No hay viajes registrados</p>
+            <p class="text-xs text-slate-500">Usa el botón "Registrar viaje" para agregar el primero.</p>
+          </div>
+        `;
+        return;
+      }
+
+      lista.innerHTML = visibles.map(v => {
+        const t = calcularTotalesViaje(v);
+        return `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-extrabold text-slate-900">Viaje ${v.numero}</h3>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${v.placaSnapshot}</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${fmtFechaCorta(v.fecha)} • ${v.conductorNombre}</p>
+                <p class="text-xs font-semibold text-slate-700 mt-1">${v.origen} → ${v.destino}</p>
+                <p class="text-[11px] text-slate-500">${v.empresaNombre}</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] text-slate-400 font-semibold uppercase">Total gastos</p>
+                <p class="text-sm font-extrabold text-amber-600">$ ${fmtCOP(t.totalGastos)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+              <button onclick="verViaje('${v.id}')" class="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-eye"></i> Ver viaje
+              </button>
+              ${tienePermiso('editar_viajes') ? `
+                <button onclick="openFormViaje('${v.id}')" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-pen"></i> Editar
+                </button>` : ''}
+              ${tienePermiso('eliminar_viajes') ? `
+                <button onclick="eliminarViaje('${v.id}')" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">
+                  <i class="fa-solid fa-trash"></i>
+                </button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function eliminarViaje(id) {
+      if (!tienePermiso('eliminar_viajes')) {
+        showToast('No tienes permiso para eliminar viajes.', 'warning');
+        return;
+      }
+      openConfirm('Eliminar viaje', '¿Seguro que deseas eliminar este viaje de forma permanente?', () => {
+        state.viajes = state.viajes.filter(v => v.id !== id);
+        saveState();
+        renderInicio();
+        showToast('Viaje eliminado.');
+      });
+    }
+
+    function poblarSelectsBase() {
+      const selCond = document.getElementById('f-conductor');
+      if (selCond) {
+        selCond.innerHTML = (state.conductores || []).map(c =>
+          `<option value="${c.id}">${c.nombre} (${c.placa})</option>`
+        ).join('');
+      }
+      const dlCiu = document.getElementById('ciudades-colombia');
+      if (dlCiu) {
+        dlCiu.innerHTML = CIUDADES_COLOMBIA.map(c => `<option value="${c}"></option>`).join('');
+      }
+      const dlTer = document.getElementById('terceros-list');
+      if (dlTer) {
+        dlTer.innerHTML = (state.terceros || []).map(t => `<option value="${t.nit} - ${t.nombre}"></option>`).join('');
+      }
+    }
+
+    function onConductorChange() {
+      const id = document.getElementById('f-conductor').value;
+      const cond = (state.conductores || []).find(c => c.id === id);
+      if (cond) {
+        document.getElementById('f-placa').value = cond.placa;
+      }
+    }
+
+    function buscarCiudadEnForm(campo) {
+      const input = document.getElementById('f-' + campo);
+      const box = document.getElementById(campo + '-results');
+      if (!input || !box) return;
+      const q = input.value.trim().toLowerCase();
+      const matches = CIUDADES_COLOMBIA.filter(c => !q || c.toLowerCase().includes(q)).slice(0, 8);
+      if (matches.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.innerHTML = matches.map(c =>
+        `<button type="button" onmousedown="seleccionarCiudad('${campo}', '${c.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 font-medium">${c}</button>`
+      ).join('');
+      box.classList.remove('hidden');
+    }
+
+    function seleccionarCiudad(campo, ciudad) {
+      document.getElementById('f-' + campo).value = ciudad;
+      document.getElementById(campo + '-results').classList.add('hidden');
+    }
+
+    function buscarEmpresaEnForm() {
+      const q = document.getElementById('f-empresa-search').value.trim().toLowerCase();
+      const box = document.getElementById('empresa-results');
+      const notFound = document.getElementById('empresa-not-found');
+      if (!q) {
+        box.classList.add('hidden');
+        notFound.classList.add('hidden');
+        return;
+      }
+      const matches = (state.empresas || []).filter(
+        e => e.nombre.toLowerCase().includes(q) || String(e.nit).toLowerCase().includes(q)
+      );
+      if (matches.length === 0) {
+        box.classList.add('hidden');
+        notFound.classList.remove('hidden');
+        return;
+      }
+      notFound.classList.add('hidden');
+      box.innerHTML = matches.map(e =>
+        `<button type="button" onclick="seleccionarEmpresa('${e.nit}', '${e.nombre.replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100">
+          <span class="font-bold text-slate-800">${e.nombre}</span>
+          <span class="text-slate-500 ml-1">(${e.nit})</span>
+        </button>`
+      ).join('');
+      box.classList.remove('hidden');
+    }
+
+    function abrirFormularioNuevo() {
+      openFormViaje(null);
+    }
+
+    function openFormViaje(id = null) {
+      poblarSelectsBase();
+      document.getElementById('form-viaje').reset();
+      document.getElementById('remisiones-container').innerHTML = '';
+      document.getElementById('anticipos-container').innerHTML = '';
+      document.getElementById('combustible-container').innerHTML = '';
+      limpiarEmpresaSeleccionada();
+      setTipoFactura(true);
+      formGastosTemp = [];
+      formFotoBase64 = '';
+      document.getElementById('g-foto-preview').classList.add('hidden');
+
+      const title = document.getElementById('form-title');
+      if (id) {
+        const v = state.viajes.find(x => x.id === id);
+        if (!v) return;
+        if (title) title.textContent = `Editar Viaje ${v.numero}`;
+        document.getElementById('f-id').value = v.id;
+        document.getElementById('f-numero').value = v.numero || '';
+        document.getElementById('f-fecha').value = v.fecha || '';
+        document.getElementById('f-conductor').value = v.conductorId || '';
+        document.getElementById('f-placa').value = v.placaSnapshot || '';
+        document.getElementById('f-origen').value = v.origen || '';
+        document.getElementById('f-destino').value = v.destino || '';
+        if (v.empresaNombre) seleccionarEmpresa(v.empresaNit || '', v.empresaNombre);
+        document.getElementById('f-valor-viaje').value = v.valorViaje ? '$' + fmtCOP(v.valorViaje) : '';
+        document.getElementById('f-toneladas').value = v.toneladas || '';
+        (v.remisiones || []).forEach(r => agregarFilaRemision(r));
+        (v.anticipos || []).forEach(a => agregarFilaAnticipo(a.fecha, a.valor));
+        (v.combustible || []).forEach(c => agregarFilaCombustible(c.galones, c.valor, c.foto || ''));
+        formGastosTemp = JSON.parse(JSON.stringify(v.gastos || []));
+      } else {
+        if (title) title.textContent = 'Registrar Viaje';
+        document.getElementById('f-id').value = '';
+        document.getElementById('f-fecha').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('f-numero').value = String((state.viajes || []).length + 1);
+        if (currentUser && currentUser.conductorId) {
+          document.getElementById('f-conductor').value = currentUser.conductorId;
+        }
+        onConductorChange();
+        agregarFilaRemision('');
+        agregarFilaAnticipo(new Date().toISOString().slice(0, 10), '');
+        agregarFilaCombustible('', '', '');
+      }
+
+      renderGastosTemp();
+      recalcularResumenForm();
+      irAVista('form');
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
